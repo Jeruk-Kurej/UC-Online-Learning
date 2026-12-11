@@ -20,7 +20,7 @@ class CompanyPolicy
 
     public function delete(User $user, Company $company): Response
     {
-        return $this->allowOnly($company->canBeManagedBy($user));
+        return $this->update($user, $company);
     }
 
     public function manageAchievements(User $user, Company $company): Response
