@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\User;
-use App\Services\ImageOptimizerService;
 use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,9 +56,8 @@ class ProfileController extends Controller
 
             $file = $request->file('profile_photo');
             if ($file instanceof UploadedFile) {
-                app(ImageOptimizerService::class)->optimizeUploadedFile($file);
                 $slug = Str::slug($user->name, '_');
-                $user->profile_photo_url = app(UploadStorage::class)->store($file, 'profile-photos', $slug.'_'.time().'.'.$file->getClientOriginalExtension());
+                $user->profile_photo_url = app(UploadStorage::class)->storeImage($file, 'profile-photos', $slug.'_'.time().'.'.$file->getClientOriginalExtension());
             }
         }
 

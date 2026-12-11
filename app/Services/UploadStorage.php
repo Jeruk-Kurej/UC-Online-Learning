@@ -23,6 +23,16 @@ class UploadStorage
         return '/storage/'.$file->storeAs($directory, $name, 'public');
     }
 
+    /**
+     * Compresses a raster image in place (ImageOptimizerService skips PDFs and SVGs) before storing it like store().
+     */
+    public function storeImage(UploadedFile $file, string $directory, ?string $name = null): string
+    {
+        app(ImageOptimizerService::class)->optimizeUploadedFile($file);
+
+        return $this->store($file, $directory, $name);
+    }
+
     private function toCloudinary(UploadedFile $file, string $directory, string $name): string
     {
         $result = Cloudinary::uploadApi()->upload((string) $file->getRealPath(), [

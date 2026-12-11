@@ -636,3 +636,36 @@ test('with cloudinary an offering photo is uploaded as uco/<folder>/<hash> and r
     expect($fake->destroyed)->toBe([$publicId, $publicId])
         ->and(Storage::disk('public')->allFiles())->toBe([]);
 });
+
+// --- Compression before storing ---
+
+function uplUploadWide(string $form, array $w): string
+{
+    $image = UploadedFile::fake()->image('Wide.png', 2400, 600);
+    $owner = test()->actingAs($w['owner']);
+
+    $response = match ($form) {
+        'business logo' => $owner->post(route('businesses.store'), uplBusinessPayload($w['business'], ['name' => 'Kedai Lebar', 'logo' => $image])),
+        'work profile logo' => $owner->post(route('intrapreneurs.store'), uplCompanyPayload(['logo_url' => $image])),
+        'admin profile photo' => test()->actingAs($w['admin'])->post(route('users.store'), uplUserPayload(['profile_photo_url' => $image])),
+        'own profile photo' => $owner->patch(route('profile.update'), ['name' => 'Upload Owner', 'profile_photo' => $image]),
+        'product photo' => $owner->post(route('businesses.products.store', $w['business']), uplOfferingPayload(['photo' => $image])),
+        'service photo' => $owner->post(route('businesses.services.store', $w['business']), uplOfferingPayload(['photo' => $image])),
+    };
+    $response->assertSessionHasNoErrors();
+
+    return match ($form) {
+        'business logo' => Business::where('name', 'Kedai Lebar')->firstOrFail()->getRawOriginal('logo_url'),
+        'work profile logo' => Company::where('user_id', $w['owner']->id)->firstOrFail()->getRawOriginal('logo_url'),
+        'admin profile photo' => User::where('email', 'siti@example.com')->firstOrFail()->getRawOriginal('profile_photo_url'),
+        'own profile photo' => $w['owner']->fresh()->getRawOriginal('profile_photo_url'),
+        'product photo', 'service photo' => Product::where('business_id', $w['business']->id)->firstOrFail()->getRawOriginal('photo_url'),
+    };
+}
+
+test('every form shrinks an uploaded image to fit 1200 px before storing it', function (string $form) {
+    $stored = uplUploadWide($form, uplWorld());
+
+    $size = getimagesizefromstring(Storage::disk('public')->get(Str::after($stored, '/storage/')));
+    expect([$size[0], $size[1]])->toBe([1200, 300]);
+})->with(['business logo', 'work profile logo', 'admin profile photo', 'own profile photo', 'product photo', 'service photo']);
