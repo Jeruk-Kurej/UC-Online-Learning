@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -10,15 +12,11 @@ use Illuminate\Validation\Rule;
  */
 class CompanyRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
         $company = $this->route('company');
 
-        if ($company && ! $company->canBeManagedBy($this->user())) {
-            abort(403);
-        }
-
-        return true;
+        return $company ? Gate::inspect('update', $company) : true;
     }
 
     public function rules(): array

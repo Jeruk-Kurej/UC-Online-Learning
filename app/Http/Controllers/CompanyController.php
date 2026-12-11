@@ -12,6 +12,7 @@ use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -26,7 +27,7 @@ class CompanyController extends Controller
     {
         $company->load(['user', 'category']);
 
-        $canManage = auth()->check() && $company->canBeManagedBy(auth()->user());
+        $canManage = Gate::allows('update', $company);
 
         abort_unless($company->isPublic() || $canManage, 404);
 
@@ -80,7 +81,7 @@ class CompanyController extends Controller
 
     public function edit(Company $company): View
     {
-        abort_unless($company->canBeManagedBy(Auth::user()), 403);
+        $this->authorize('update', $company);
 
         $categories = Category::all();
         $provinces = Province::orderBy('name')->get();
@@ -135,7 +136,7 @@ class CompanyController extends Controller
 
     public function destroy(Company $company): RedirectResponse
     {
-        abort_unless($company->canBeManagedBy(Auth::user()), 403);
+        $this->authorize('delete', $company);
 
         $company->delete();
 

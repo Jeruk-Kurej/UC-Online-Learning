@@ -18,7 +18,7 @@ class CollabController extends Controller
             return back()->with('error', 'You cannot collab with yourself.');
         }
 
-        abort_unless($sender->canCollabWith($user), 403);
+        $this->authorize('create', [Collab::class, $user]);
 
         $existing = Collab::between($sender->id, $user->id)->first();
 
@@ -56,7 +56,7 @@ class CollabController extends Controller
     {
         $user = Auth::user();
 
-        if ($notPending = $this->guardAnswer($collab, $user)) {
+        if ($notPending = $this->guardAnswer($collab)) {
             return $notPending;
         }
 
@@ -75,9 +75,7 @@ class CollabController extends Controller
 
     public function reject(Collab $collab)
     {
-        $user = Auth::user();
-
-        if ($notPending = $this->guardAnswer($collab, $user)) {
+        if ($notPending = $this->guardAnswer($collab)) {
             return $notPending;
         }
 
@@ -91,11 +89,9 @@ class CollabController extends Controller
     /**
      * Only the recipient may answer, and only while the request is pending; returns the redirect to send otherwise.
      */
-    private function guardAnswer(Collab $collab, User $user): ?RedirectResponse
+    private function guardAnswer(Collab $collab): ?RedirectResponse
     {
-        if ($collab->recipient_id !== $user->id) {
-            abort(403);
-        }
+        $this->authorize('answer', $collab);
 
         return $collab->status === 'pending'
             ? null

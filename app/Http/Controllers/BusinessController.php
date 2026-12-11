@@ -97,7 +97,7 @@ class BusinessController extends Controller
     {
         $business->load(['user', 'category', 'products', 'legalDocuments', 'certifications', 'members']);
 
-        $canManage = auth()->check() && $business->canBeManagedBy(auth()->user());
+        $canManage = Gate::allows('update', $business);
 
         abort_unless($business->isPublic() || $canManage, 404);
 
@@ -106,7 +106,7 @@ class BusinessController extends Controller
             'canManageBusiness' => $canManage,
             'showReviewNotice' => $canManage && ! $business->isPublic(),
             'collabStatus' => auth()->check() && $business->user_id && auth()->id() !== $business->user_id ? auth()->user()->collabStatusWith($business->public_owner) : null,
-            'showRevenue' => Gate::allows('update', $business),
+            'showRevenue' => $canManage,
             'offersProducts' => in_array($business->offering_mode, ['product', 'both']),
             'offersServices' => in_array($business->offering_mode, ['service', 'both']),
             'products' => $business->products->where('type', 'product'),

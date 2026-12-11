@@ -3,8 +3,13 @@
 namespace App\Providers;
 
 use App\Models\Business;
+use App\Models\Collab;
+use App\Models\Company;
 use App\Models\Message;
 use App\Policies\BusinessPolicy;
+use App\Policies\CollabPolicy;
+use App\Policies\CompanyPolicy;
+use App\Policies\MessagePolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // --- Policies ---
         Gate::policy(Business::class, BusinessPolicy::class);
+        Gate::policy(Company::class, CompanyPolicy::class);
+        Gate::policy(Collab::class, CollabPolicy::class);
+        Gate::policy(Message::class, MessagePolicy::class);
 
         // --- Showcase rate limiter ---
         RateLimiter::for('showcase', function (Request $request) {
