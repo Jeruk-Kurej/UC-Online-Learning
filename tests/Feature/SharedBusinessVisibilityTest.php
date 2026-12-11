@@ -9,9 +9,7 @@ use App\Models\User;
 function sharedBusiness(bool $ownerVisible, array $members): array
 {
     $owner = User::factory()->create(['name' => 'Owner', 'is_visible' => $ownerVisible]);
-    $business = new Business(['user_id' => $owner->id, 'name' => 'Shared Venture', 'is_visible' => true, 'type' => 'entrepreneur']);
-    $business->approval_status = 'approved';
-    $business->save();
+    $business = Business::factory()->for($owner)->approved()->create(['name' => 'Shared Venture']);
 
     $people = [];
     foreach ($members as $i => [$name, $visible]) {
@@ -59,7 +57,7 @@ test('directory and cards show the public owner', function () {
 
 test('work profile cards in the directory keep showing their person', function () {
     $person = User::factory()->create(['name' => 'Employee Person', 'is_visible' => true]);
-    $company = Company::create(['user_id' => $person->id, 'name' => 'Some Employer', 'is_visible' => true, 'approval_status' => 'approved']);
+    $company = Company::factory()->for($person)->approved()->create(['name' => 'Some Employer']);
 
     expect($company->public_owner->is($person))->toBeTrue();
     $this->get('/business?view=intrapreneur')->assertOk()->assertSee('Employee Person');

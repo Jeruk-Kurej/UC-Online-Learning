@@ -4,7 +4,6 @@ use App\Models\Business;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
@@ -15,8 +14,7 @@ function userWorld(): array
 {
     Storage::fake('public');
     Storage::fake('local');
-    $pdo = DB::connection()->getPdo();
-    $pdo->sqliteCreateFunction('REGEXP', fn ($pattern, $value) => (int) preg_match('/'.$pattern.'/', (string) $value), 2);
+    withSqliteRegexp();
 
     $admin = User::factory()->admin()->create(['name' => 'Admin Person']);
     $student = User::factory()->create(['name' => 'Student Person', 'is_visible' => true]);

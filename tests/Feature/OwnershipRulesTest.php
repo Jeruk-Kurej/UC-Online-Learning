@@ -47,7 +47,7 @@ test('a hidden profile and an admin profile are not public; the person and admin
 test('a profile lists only approved work profiles', function () {
     $student = User::factory()->create();
     $category = Category::create(['name' => 'Jasa', 'slug' => 'jasa']);
-    Company::create(['user_id' => $student->id, 'name' => 'Approved Employer', 'category_id' => $category->id, 'is_visible' => true, 'approval_status' => 'approved']);
+    Company::factory()->for($student)->approved()->create(['name' => 'Approved Employer', 'category_id' => $category->id]);
     Company::create(['user_id' => $student->id, 'name' => 'Waiting Employer', 'category_id' => $category->id, 'is_visible' => true, 'approval_status' => 'pending']);
 
     $companies = $this->get('/'.$student->slug)->assertOk()->viewData('user')->companies;

@@ -1,25 +1,23 @@
 <?php
 
 use App\Models\Business;
-use App\Models\Category;
 use App\Models\Company;
 use App\Models\Product;
 use App\Models\Skill;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 // --- What a student manages alone: business details, skills, certificates, caption, product photos, deleting their own ventures ---
 
 function manageBusiness(User $owner): Business
 {
-    $business = new Business(['user_id' => $owner->id, 'name' => 'Manage Venture', 'description' => 'Sells things.', 'category_id' => Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa'])->id, 'offering_type' => 'both', 'is_visible' => true, 'type' => 'entrepreneur']);
-    $business->approval_status = 'approved';
-    $business->save();
-
-    return $business;
+    return Business::factory()->for($owner)->approved()->create([
+        'name' => 'Manage Venture',
+        'description' => 'Sells things.',
+        'category_id' => jasaCategory()->id,
+        'offering_type' => 'both',
+    ]);
 }
 
 test('the owner fills in the business details the page shows; the revenue stays private', function () {
@@ -125,7 +123,7 @@ test('the owner or an admin deletes a business with its offerings; a co-owner or
 
 test('the owner or an admin deletes a work profile; a stranger cannot', function () {
     $owner = User::factory()->create();
-    $make = fn () => Company::create(['user_id' => $owner->id, 'name' => 'Gone Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'approval_status' => 'approved', 'is_visible' => true]);
+    $make = fn () => Company::factory()->for($owner)->approved()->create(['name' => 'Gone Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.']);
 
     $company = $make();
     expect($this->actingAs($owner)->get(route('intrapreneurs.edit', $company))->getContent())->toContain('Delete work profile');
@@ -139,16 +137,10 @@ test('the owner or an admin deletes a work profile; a stranger cannot', function
 });
 
 test('the edit forms pre-select the saved city, whatever its case, so saving does not wipe it', function () {
-    foreach (['villages', 'districts', 'regencies', 'provinces'] as $table) {
-        Schema::dropIfExists($table);
-    }
-    Schema::create('provinces', fn ($t) => [$t->char('id', 2)->primary(), $t->string('name')]);
-    Schema::create('regencies', fn ($t) => [$t->char('id', 4)->primary(), $t->char('province_id', 2), $t->string('name')]);
-    DB::table('provinces')->insert(['id' => '35', 'name' => 'JAWA TIMUR']);
-    DB::table('regencies')->insert([['id' => '3578', 'province_id' => '35', 'name' => 'KOTA SURABAYA'], ['id' => '3573', 'province_id' => '35', 'name' => 'KOTA MALANG']]);
+    withRegionTables();
 
     $owner = User::factory()->create();
-    $company = Company::create(['user_id' => $owner->id, 'name' => 'City Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'province' => 'JAWA TIMUR', 'city' => 'Kota Surabaya', 'approval_status' => 'approved', 'is_visible' => true]);
+    $company = Company::factory()->for($owner)->approved()->create(['name' => 'City Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'province' => 'JAWA TIMUR', 'city' => 'Kota Surabaya']);
     $business = manageBusiness($owner);
     $business->update(['province' => 'JAWA TIMUR', 'city' => 'KOTA SURABAYA']);
 
@@ -157,7 +149,7 @@ test('the edit forms pre-select the saved city, whatever its case, so saving doe
     expect($selectedCity($this->actingAs($owner)->get(route('intrapreneurs.edit', $company))->getContent()))->toBeTrue()
         ->and($selectedCity($this->actingAs($owner)->get(route('businesses.edit', $business))->getContent()))->toBeTrue();
 
-    $this->actingAs($owner)->put(route('intrapreneurs.update', $company), ['name' => 'City Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'category_id' => Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa'])->id, 'province' => '35', 'city' => '3578'])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->put(route('intrapreneurs.update', $company), ['name' => 'City Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'category_id' => jasaCategory()->id, 'province' => '35', 'city' => '3578'])->assertSessionHasNoErrors();
     expect($company->fresh()->city)->toBe('Kota Surabaya');
 
     $afterError = $this->actingAs($owner)->withSession(['_old_input' => ['province' => '35', 'city' => '3573']])->get(route('intrapreneurs.edit', $company))->getContent();
