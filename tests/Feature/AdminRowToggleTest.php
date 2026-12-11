@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 // --- Hide/Show and Feature answer JSON for the buttons that change a row without a reload ---
 
@@ -29,7 +28,7 @@ test('featuring a hidden user is refused with a message the page can show', func
 });
 
 test('the user rows carry what the in place buttons need', function () {
-    DB::connection()->getPdo()->sqliteCreateFunction('REGEXP', fn ($pattern, $value) => preg_match('/'.$pattern.'/', (string) $value) ? 1 : 0, 2);
+    withSqliteRegexp();
     $admin = User::factory()->admin()->create();
     User::factory()->create(['is_visible' => true]);
 

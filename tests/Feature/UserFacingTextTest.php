@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Business;
-use App\Models\Category;
 use App\Models\Collab;
 use App\Models\Company;
 use App\Models\Message;
@@ -11,12 +10,15 @@ use App\Models\User;
 
 function textBusiness(User $owner, string $status = 'approved', array $extra = []): Business
 {
-    $business = new Business($extra + ['user_id' => $owner->id, 'name' => 'Text Venture', 'description' => 'Sells things.', 'category_id' => Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa'])->id, 'offering_type' => 'both', 'is_visible' => $status === 'approved', 'type' => 'entrepreneur']);
-    $business->approval_status = $status;
-    $business->rejection_reason = $status === 'need_revision' ? 'Add photos of your products.' : null;
-    $business->save();
-
-    return $business;
+    return Business::factory()->for($owner)->create($extra + [
+        'name' => 'Text Venture',
+        'description' => 'Sells things.',
+        'category_id' => jasaCategory()->id,
+        'offering_type' => 'both',
+        'is_visible' => $status === 'approved',
+        'approval_status' => $status,
+        'rejection_reason' => $status === 'need_revision' ? 'Add photos of your products.' : null,
+    ]);
 }
 
 test('the owner reads why a business or work profile is not public yet; visitors never see the note', function () {
@@ -44,7 +46,7 @@ test('a business page says Business, people read Student or Alumni, company size
     $this->get('/'.$owner->slug)->assertSee('Status')->assertDontSee('Focus');
 
     $alumni = User::factory()->create(['student_status' => 'alumni']);
-    $company = Company::create(['user_id' => $alumni->id, 'name' => 'Size Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'company_scale' => 'Perusahaan swasta nasional', 'approval_status' => 'approved', 'is_visible' => true]);
+    $company = Company::factory()->for($alumni)->approved()->create(['name' => 'Size Corp', 'position' => 'Lead', 'job_description' => 'Leads the team.', 'company_scale' => 'Perusahaan swasta nasional']);
     $this->get('/business/'.$company->slug)->assertSee('Private company, national')->assertDontSee('Perusahaan swasta nasional')->assertSee('Alumni');
 });
 

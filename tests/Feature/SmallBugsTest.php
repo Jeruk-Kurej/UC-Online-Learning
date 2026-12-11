@@ -11,7 +11,7 @@ function achievementCompany(): array
 {
     $owner = User::factory()->create();
 
-    return [$owner, Company::create(['user_id' => $owner->id, 'name' => 'List Corp', 'position' => 'Lead', 'job_description' => 'Leads.', 'approval_status' => 'approved', 'is_visible' => true, 'achievement' => "- First\n- Second\n- Third"])];
+    return [$owner, Company::factory()->for($owner)->approved()->create(['name' => 'List Corp', 'position' => 'Lead', 'job_description' => 'Leads.', 'achievement' => "- First\n- Second\n- Third"])];
 }
 
 test('an achievement is deleted only when the item at that place still reads the same', function () {

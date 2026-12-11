@@ -1,26 +1,23 @@
 <?php
 
 use App\Models\Business;
-use App\Models\Category;
 use App\Models\Company;
 use App\Models\Product;
 use App\Models\User;
 
 // --- Editing a venture: offering mode, a second review after "needs revision", placeholders without third parties ---
 
-function flowCategory(): Category
-{
-    return Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa']);
-}
-
 function flowBusiness(User $owner, string $mode = 'both', string $status = 'approved'): Business
 {
-    $business = new Business(['user_id' => $owner->id, 'name' => 'Flow Venture', 'description' => 'Sells things.', 'category_id' => flowCategory()->id, 'offering_type' => $mode, 'is_visible' => $status === 'approved', 'type' => 'entrepreneur']);
-    $business->approval_status = $status;
-    $business->rejection_reason = $status === 'need_revision' ? 'Add a clearer description.' : null;
-    $business->save();
-
-    return $business;
+    return Business::factory()->for($owner)->create([
+        'name' => 'Flow Venture',
+        'description' => 'Sells things.',
+        'category_id' => jasaCategory()->id,
+        'offering_type' => $mode,
+        'is_visible' => $status === 'approved',
+        'approval_status' => $status,
+        'rejection_reason' => $status === 'need_revision' ? 'Add a clearer description.' : null,
+    ]);
 }
 
 function flowPayload(Business $business, array $overrides = []): array
@@ -69,7 +66,7 @@ test('a student saving a business that needs revision sends it back for review; 
 
 test('a student saving a work profile that needs revision sends it back for review', function () {
     $owner = User::factory()->create();
-    $company = Company::create(['user_id' => $owner->id, 'name' => 'Flow Corp', 'category_id' => flowCategory()->id, 'position' => 'Lead', 'job_description' => 'Leads the sales team.', 'approval_status' => 'need_revision', 'rejection_reason' => 'Say what you do.']);
+    $company = Company::create(['user_id' => $owner->id, 'name' => 'Flow Corp', 'category_id' => jasaCategory()->id, 'position' => 'Lead', 'job_description' => 'Leads the sales team.', 'approval_status' => 'need_revision', 'rejection_reason' => 'Say what you do.']);
 
     $this->actingAs($owner)->put(route('intrapreneurs.update', $company), ['name' => 'Flow Corp', 'category_id' => $company->category_id, 'position' => 'Lead', 'job_description' => 'Leads the sales team of six.'])
         ->assertSessionHas('success', 'Work profile updated and sent to the admin team for another review.');
@@ -80,7 +77,7 @@ test('a student saving a work profile that needs revision sends it back for revi
 test('the owner checks on the business form answer in English', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->post(route('businesses.store'), ['name' => 'X', 'description' => 'x', 'category_id' => flowCategory()->id, 'business_mode' => 'both', 'user_id' => $admin->id])
+    $this->actingAs($admin)->post(route('businesses.store'), ['name' => 'X', 'description' => 'x', 'category_id' => jasaCategory()->id, 'business_mode' => 'both', 'user_id' => $admin->id])
         ->assertSessionHasErrors(['user_id' => 'An admin account cannot own or run a business. Choose a student.']);
 });
 

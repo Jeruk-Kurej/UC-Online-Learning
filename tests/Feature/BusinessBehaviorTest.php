@@ -7,8 +7,6 @@ use App\Models\Company;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -19,19 +17,7 @@ function businessWorld(): array
 {
     Storage::fake('public');
     Storage::fake('local');
-    // --- The IndoRegion migrations index `id` instead of making it a primary key, which SQLite ---
-    // --- Refuses as a foreign-key target. Recreate the two tables with primary keys for this test ---
-    foreach (['villages', 'districts', 'regencies', 'provinces'] as $table) {
-        Schema::dropIfExists($table);
-    }
-    Schema::create('provinces', fn ($t) => [$t->char('id', 2)->primary(), $t->string('name')]);
-    Schema::create('regencies', fn ($t) => [$t->char('id', 4)->primary(), $t->char('province_id', 2), $t->string('name')]);
-
-    DB::table('provinces')->insert(['id' => '35', 'name' => 'JAWA TIMUR']);
-    DB::table('regencies')->insert([
-        ['id' => '3578', 'province_id' => '35', 'name' => 'KOTA SURABAYA'],
-        ['id' => '3573', 'province_id' => '35', 'name' => 'KOTA MALANG'],
-    ]);
+    withRegionTables();
 
     $category = Category::create(['name' => 'Kuliner', 'slug' => 'kuliner']);
     $other = Category::create(['name' => 'Jasa', 'slug' => 'jasa']);
@@ -59,17 +45,10 @@ function businessPayload(Category $category, array $overrides = []): array
 
 function approvedBusiness(User $owner, Category $category, array $overrides = []): Business
 {
-    $business = new Business($overrides + [
-        'user_id' => $owner->id,
+    return Business::factory()->for($owner)->approved()->create($overrides + [
         'category_id' => $category->id,
         'name' => 'Approved Venture',
-        'is_visible' => true,
-        'type' => 'entrepreneur',
     ]);
-    $business->approval_status = $overrides['approval_status'] ?? 'approved';
-    $business->save();
-
-    return $business;
 }
 
 // --- Store and update ---
@@ -216,7 +195,7 @@ test('a hidden business is only shown to owner, member and admin, not to the own
 test('the showcase url resolves businesses first, then work profiles', function () {
     $w = businessWorld();
     $business = approvedBusiness($w['owner'], $w['category'], ['name' => 'Shared Name']);
-    $company = Company::create(['user_id' => $w['owner']->id, 'name' => 'Employer Only', 'is_visible' => true, 'approval_status' => 'approved']);
+    $company = Company::factory()->for($w['owner'])->approved()->create(['name' => 'Employer Only']);
 
     $this->get('/business/'.$business->slug)->assertOk()->assertViewIs('businesses.show');
     $this->get('/business/'.$company->slug)->assertOk()->assertViewIs('work-profiles.show');
@@ -259,7 +238,7 @@ test('the directory filters by search, category and province and serves a partia
 
 test('the intrapreneur directory lists approved work profiles', function () {
     $w = businessWorld();
-    Company::create(['user_id' => $w['owner']->id, 'name' => 'Listed Employer', 'is_visible' => true, 'approval_status' => 'approved']);
+    Company::factory()->for($w['owner'])->approved()->create(['name' => 'Listed Employer']);
     Company::create(['user_id' => $w['owner']->id, 'name' => 'Pending Employer', 'is_visible' => true, 'approval_status' => 'pending']);
 
     $response = $this->get('/business?view=intrapreneur');

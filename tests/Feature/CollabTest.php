@@ -2,9 +2,6 @@
 
 use App\Models\Collab;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-
-uses(RefreshDatabase::class);
 
 test('authenticated user can send collab request', function () {
     $sender = User::factory()->create();

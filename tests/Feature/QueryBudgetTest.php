@@ -12,13 +12,14 @@ use Illuminate\Support\Facades\DB;
 
 function budgetVenture(string $name, string $province, string $city, bool $featured = true): Business
 {
-    $owner = User::factory()->create(['is_visible' => true]);
-    $business = new Business(['user_id' => $owner->id, 'name' => $name, 'description' => 'Sells things.', 'category_id' => Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa'])->id, 'province' => $province, 'city' => $city, 'is_visible' => true, 'type' => 'entrepreneur']);
-    $business->approval_status = 'approved';
-    $business->is_featured = $featured;
-    $business->save();
-
-    return $business;
+    return Business::factory()->for(User::factory()->create(['is_visible' => true]))->approved()->create([
+        'name' => $name,
+        'description' => 'Sells things.',
+        'category_id' => jasaCategory()->id,
+        'province' => $province,
+        'city' => $city,
+        'is_featured' => $featured,
+    ]);
 }
 
 function queriesOf(string $path, ?User $as = null): int
@@ -36,7 +37,7 @@ test('the home page runs nine queries however many sections have items', functio
     }
     $entrepreneur = User::factory()->create(['is_featured' => true, 'current_status' => 'Entrepreneur', 'profile_photo_url' => 'https://example.test/e.jpg']);
     $intrapreneur = User::factory()->create(['is_featured' => true, 'current_status' => 'Intrapreneur', 'profile_photo_url' => 'https://example.test/i.jpg']);
-    Company::create(['user_id' => $intrapreneur->id, 'name' => 'Budget Corp', 'category_id' => Category::first()->id, 'is_visible' => true, 'approval_status' => 'approved']);
+    Company::factory()->for($intrapreneur)->approved()->create(['name' => 'Budget Corp', 'category_id' => Category::first()->id]);
 
     expect(queriesOf('/'))->toBe(9);
     $this->get('/')->assertSee($entrepreneur->name)->assertSee($intrapreneur->name)->assertSee('Budget Corp');

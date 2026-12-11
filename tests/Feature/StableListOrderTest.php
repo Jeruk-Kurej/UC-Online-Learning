@@ -29,7 +29,7 @@ function listWorld(): array
     $admin = User::factory()->admin()->create();
     $owner = User::factory()->create(['testimony' => 'Great place.', 'is_featured_testimony' => true, 'is_visible' => true, 'profile_photo_url' => 'https://example.test/me.jpg']);
     Business::create(['user_id' => $owner->id, 'name' => 'Order Biz', 'slug' => 'order-biz', 'category_id' => $category->id, 'type' => 'entrepreneur', 'approval_status' => 'approved', 'is_visible' => true]);
-    Company::create(['user_id' => $owner->id, 'name' => 'Order Corp', 'slug' => 'order-corp', 'category_id' => $category->id, 'approval_status' => 'approved', 'is_visible' => true]);
+    Company::factory()->for($owner)->approved()->create(['name' => 'Order Corp', 'slug' => 'order-corp', 'category_id' => $category->id]);
     Message::create(['sender_id' => $admin->id, 'recipient_id' => $owner->id, 'subject' => 'Hello', 'body' => 'Body', 'type' => 'general']);
 
     return compact('admin', 'owner');

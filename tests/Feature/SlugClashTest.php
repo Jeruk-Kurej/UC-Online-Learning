@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Business;
-use App\Models\Category;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -10,16 +9,17 @@ use Illuminate\Support\Facades\Route;
 
 function clashBusiness(User $owner, string $name): Business
 {
-    $business = new Business(['user_id' => $owner->id, 'name' => $name, 'description' => 'Sells things.', 'category_id' => Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa'])->id, 'offering_type' => 'both', 'is_visible' => true, 'type' => 'entrepreneur']);
-    $business->approval_status = 'approved';
-    $business->save();
-
-    return $business;
+    return Business::factory()->for($owner)->approved()->create([
+        'name' => $name,
+        'description' => 'Sells things.',
+        'category_id' => jasaCategory()->id,
+        'offering_type' => 'both',
+    ]);
 }
 
 function clashCompany(User $owner, string $name): Company
 {
-    return Company::create(['user_id' => $owner->id, 'name' => $name, 'position' => 'Lead', 'job_description' => 'Leads the team.', 'approval_status' => 'approved', 'is_visible' => true]);
+    return Company::factory()->for($owner)->approved()->create(['name' => $name, 'position' => 'Lead', 'job_description' => 'Leads the team.']);
 }
 
 test('a person named like a page of the site gets an address of their own, and the page stays where it was', function () {

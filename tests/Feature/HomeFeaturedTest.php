@@ -9,11 +9,10 @@ use App\Models\User;
 
 function featuredVenture(string $name, ?string $photo = null): Business
 {
-    $owner = User::factory()->create(['is_visible' => true]);
-    $business = new Business(['user_id' => $owner->id, 'name' => $name, 'is_visible' => true, 'type' => 'entrepreneur', 'description' => 'Sells things.']);
-    $business->approval_status = 'approved';
-    $business->is_featured = true;
-    $business->save();
+    $business = Business::factory()->for(User::factory()->create(['is_visible' => true]))->approved()->featured()->create([
+        'name' => $name,
+        'description' => 'Sells things.',
+    ]);
 
     if ($photo) {
         Product::create(['business_id' => $business->id, 'type' => 'product', 'name' => 'Thing', 'description' => 'A thing', 'photo_url' => $photo]);
@@ -56,7 +55,7 @@ test('an intrapreneur card on the home page names only an approved work profile'
 
     $this->get('/')->assertOk()->assertSee($student->name)->assertDontSee('Waiting Employer');
 
-    Company::create(['user_id' => $student->id, 'name' => 'Approved Employer', 'is_visible' => true, 'approval_status' => 'approved']);
+    Company::factory()->for($student)->approved()->create(['name' => 'Approved Employer']);
     $this->get('/')->assertOk()->assertSee('Approved Employer')->assertDontSee('Waiting Employer');
 });
 
