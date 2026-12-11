@@ -9,7 +9,6 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Business;
 use App\Models\Province;
 use App\Models\User;
-use App\Services\ImageOptimizerService;
 use App\Services\UploadStorage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -343,14 +342,9 @@ class UserController extends Controller
         ];
     }
 
-    /**
-     * Compress and store a profile photo (see UploadStorage); returns the value for the database.
-     */
     private function storeProfilePhoto(UploadedFile $file, string $name): string
     {
-        app(ImageOptimizerService::class)->optimizeUploadedFile($file);
-
-        return app(UploadStorage::class)->store($file, 'profile-photos', Str::slug($name).'_'.time().'.'.$file->getClientOriginalExtension());
+        return app(UploadStorage::class)->storeImage($file, 'profile-photos', Str::slug($name).'_'.time().'.'.$file->getClientOriginalExtension());
     }
 
     /**

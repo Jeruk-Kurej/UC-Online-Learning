@@ -10,7 +10,6 @@ use App\Models\Company;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\User;
-use App\Services\ImageOptimizerService;
 use App\Services\UploadStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -246,9 +245,7 @@ class BusinessController extends Controller
 
     private function storeLogo(UploadedFile $file): string
     {
-        app(ImageOptimizerService::class)->optimizeUploadedFile($file);
-
-        return app(UploadStorage::class)->store($file, 'logos');
+        return app(UploadStorage::class)->storeImage($file, 'logos');
     }
 
     /**

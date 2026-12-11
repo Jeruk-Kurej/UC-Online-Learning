@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Models\Product;
-use App\Services\ImageOptimizerService;
 use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -145,9 +144,7 @@ abstract class OfferingController extends Controller
 
     private function storePhoto(UploadedFile $photo): string
     {
-        app(ImageOptimizerService::class)->optimizeUploadedFile($photo);
-
-        return app(UploadStorage::class)->store($photo, $this->folder());
+        return app(UploadStorage::class)->storeImage($photo, $this->folder());
     }
 
     private function deletePhoto(Product $offering): void
