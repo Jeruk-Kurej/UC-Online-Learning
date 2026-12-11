@@ -80,7 +80,7 @@ class Business extends Model
     protected static function booted(): void
     {
         static::saving(function (Business $business) {
-            if ($business->approval_status !== 'approved') {
+            if ($business->approval_status !== self::APPROVAL_APPROVED) {
                 $business->is_featured = false;
             }
         });

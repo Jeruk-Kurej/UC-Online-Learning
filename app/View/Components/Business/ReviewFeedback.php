@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Business;
 
+use App\Models\Business;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\View\Component;
 use Illuminate\View\View;
@@ -11,16 +12,16 @@ use Illuminate\View\View;
  */
 class ReviewFeedback extends Component
 {
-    // --- Box, title and text classes plus title per outcome ---
+    use ColoursByApprovalStatus;
 
-    private const LOOKS = [
-        'rejected' => ['border-red-300 bg-red-50', 'text-red-900', 'text-red-900', 'Why it was rejected'],
-        'need_revision' => ['border-amber-300 bg-amber-50', 'text-amber-900', 'text-amber-900', 'What to change'],
+    // --- Title per outcome ---
+
+    private const TITLES = [
+        Business::APPROVAL_REJECTED => 'Why it was rejected',
+        Business::APPROVAL_NEEDS_REVISION => 'What to change',
     ];
 
     public string $boxClass;
-
-    public string $titleClass;
 
     public string $textClass;
 
@@ -28,7 +29,9 @@ class ReviewFeedback extends Component
 
     public function __construct(public Model $item)
     {
-        [$this->boxClass, $this->titleClass, $this->textClass, $this->title] = self::LOOKS[$item->status === 'rejected' ? 'rejected' : 'need_revision'];
+        $outcome = $item->status === Business::APPROVAL_REJECTED ? Business::APPROVAL_REJECTED : Business::APPROVAL_NEEDS_REVISION;
+        [$this->boxClass, $this->textClass] = $this->approvalColours($outcome);
+        $this->title = self::TITLES[$outcome];
     }
 
     public function render(): View

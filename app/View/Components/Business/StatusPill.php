@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Business;
 
+use App\Models\Business;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\View\Component;
 use Illuminate\View\View;
@@ -14,8 +15,8 @@ class StatusPill extends Component
     // --- Colour and icon per status (anything else counts as waiting) ---
 
     private const LOOKS = [
-        'approved' => ['badge-success', 'bi-check-circle'],
-        'rejected' => ['badge-danger', 'bi-x-circle'],
+        Business::APPROVAL_APPROVED => ['badge-success', 'bi-check-circle'],
+        Business::APPROVAL_REJECTED => ['badge-danger', 'bi-x-circle'],
         'waiting' => ['badge-warning', 'bi-hourglass-split'],
     ];
 

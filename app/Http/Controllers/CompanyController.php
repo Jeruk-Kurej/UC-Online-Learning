@@ -67,7 +67,7 @@ class CompanyController extends Controller
         $data = $validated;
         $data['user_id'] = $isAdmin ? $validated['user_id'] : Auth::id();
         $data['is_visible'] = true;
-        $data['approval_status'] = $isAdmin ? 'approved' : 'pending';
+        $data['approval_status'] = Company::initialApprovalStatusFor(Auth::user());
 
         $logo = $request->file('logo_url');
         if ($logo instanceof UploadedFile) {

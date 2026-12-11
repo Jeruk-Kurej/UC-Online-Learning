@@ -366,7 +366,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
             'business_legality' => $this->col($row, 'business_legality'),
             'product_legality' => $this->col($row, 'product_legality'),
             'type' => 'entrepreneur',
-            'approval_status' => 'approved',
+            'approval_status' => Business::APPROVAL_APPROVED,
             'is_visible' => true,
         ];
     }

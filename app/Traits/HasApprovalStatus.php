@@ -6,22 +6,43 @@ use App\Models\User;
 
 trait HasApprovalStatus
 {
+    // --- Statuses an admin can give, with their labels; a reason is kept only when sending an item back ---
+
+    public const APPROVAL_PENDING = 'pending';
+
+    public const APPROVAL_APPROVED = 'approved';
+
+    public const APPROVAL_REJECTED = 'rejected';
+
+    public const APPROVAL_NEEDS_REVISION = 'need_revision';
+
+    public const APPROVAL_STATUS_LABELS = [
+        self::APPROVAL_PENDING => 'Pending approval',
+        self::APPROVAL_APPROVED => 'Approved',
+        self::APPROVAL_REJECTED => 'Rejected',
+        self::APPROVAL_NEEDS_REVISION => 'Needs revision',
+    ];
+
+    public const APPROVAL_STATUSES_WITH_REASON = [self::APPROVAL_REJECTED, self::APPROVAL_NEEDS_REVISION];
+
+    /**
+     * An admin's own submission is approved at once; everyone else's waits for an admin.
+     */
+    public static function initialApprovalStatusFor(User $creator): string
+    {
+        return $creator->isAdmin() ? self::APPROVAL_APPROVED : self::APPROVAL_PENDING;
+    }
+
     // --- Accessors ---
 
     public function getStatusAttribute(): string
     {
-        return $this->approval_status ?? ($this->is_visible ? 'approved' : 'pending');
+        return $this->approval_status ?? ($this->is_visible ? self::APPROVAL_APPROVED : self::APPROVAL_PENDING);
     }
 
     public function getStatusLabelAttribute(): string
     {
-        return match ($this->status) {
-            'approved' => 'Approved',
-            'pending' => 'Pending approval',
-            'rejected' => 'Rejected',
-            'need_revision' => 'Needs revision',
-            default => 'Pending approval',
-        };
+        return self::APPROVAL_STATUS_LABELS[$this->status] ?? self::APPROVAL_STATUS_LABELS[self::APPROVAL_PENDING];
     }
 
     // --- Scopes ---
@@ -29,7 +50,7 @@ trait HasApprovalStatus
     public function scopeVisible($query)
     {
         return $query->where('is_visible', true)
-            ->where('approval_status', 'approved')
+            ->where('approval_status', self::APPROVAL_APPROVED)
             ->where(fn ($q) => $this->whereSomeoneVisible($q));
     }
 
@@ -50,14 +71,14 @@ trait HasApprovalStatus
      */
     public function isPublic(): bool
     {
-        return $this->is_visible && $this->approval_status === 'approved' && $this->hasVisiblePeople();
+        return $this->is_visible && $this->approval_status === self::APPROVAL_APPROVED && $this->hasVisiblePeople();
     }
 
     // --- Admin decision: only approved items are visible; a reason is kept for rejections and revision requests ---
 
     public function hasReviewFeedback(): bool
     {
-        return in_array($this->status, ['rejected', 'need_revision']) && $this->rejection_reason;
+        return in_array($this->status, self::APPROVAL_STATUSES_WITH_REASON) && $this->rejection_reason;
     }
 
     /**
@@ -65,8 +86,8 @@ trait HasApprovalStatus
      */
     public function resubmissionBy(User $editor): array
     {
-        return ! $editor->isAdmin() && $this->approval_status === 'need_revision'
-            ? ['approval_status' => 'pending', 'rejection_reason' => null]
+        return ! $editor->isAdmin() && $this->approval_status === self::APPROVAL_NEEDS_REVISION
+            ? ['approval_status' => self::APPROVAL_PENDING, 'rejection_reason' => null]
             : [];
     }
 
@@ -74,8 +95,8 @@ trait HasApprovalStatus
     {
         $this->fill([
             'approval_status' => $status,
-            'rejection_reason' => in_array($status, ['rejected', 'need_revision']) ? $reason : null,
-            'is_visible' => $status === 'approved',
+            'rejection_reason' => in_array($status, self::APPROVAL_STATUSES_WITH_REASON) ? $reason : null,
+            'is_visible' => $status === self::APPROVAL_APPROVED,
         ]);
         $this->save();
     }
