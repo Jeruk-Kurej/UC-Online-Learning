@@ -10,8 +10,9 @@ class InboxController extends Controller
 {
     public function index(Request $request)
     {
+        $this->authorize('viewAny', Message::class);
+
         $user = $request->user();
-        abort_if($user->isAdmin(), 403, 'Admin accounts have no inbox.');
 
         $messages = $user->receivedMessages()->with('sender')->newestFirst()->paginate(15);
 
@@ -34,11 +35,7 @@ class InboxController extends Controller
 
     public function show(Request $request, Message $message)
     {
-        abort_if($request->user()->isAdmin(), 403, 'Admin accounts have no inbox.');
-
-        if ($message->recipient_id !== $request->user()->id) {
-            abort(403);
-        }
+        $this->authorize('view', $message);
 
         $message->markAsRead();
 

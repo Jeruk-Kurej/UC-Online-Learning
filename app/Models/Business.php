@@ -183,6 +183,10 @@ class Business extends Model
             return true;
         }
 
+        if ($this->relationLoaded('members')) {
+            return $this->members->contains('id', $user->id);
+        }
+
         return $this->members()->where('users.id', $user->id)->exists();
     }
 

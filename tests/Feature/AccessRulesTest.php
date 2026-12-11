@@ -6,6 +6,7 @@ use App\Models\Collab;
 use App\Models\Company;
 use App\Models\Message;
 use App\Models\Page;
+use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -158,6 +159,22 @@ test('a stranger is refused the offering pages with the message "Unauthorized ac
     $this->actingAs($w['coOwner'])->get(route('businesses.services.create', $w['business']))->assertOk();
 });
 
+test('a stranger is refused editing, saving or removing an existing offering with "Unauthorized action.", and an unknown offering answers 404 before that', function () {
+    $w = accWorld();
+    $product = Product::create(['business_id' => $w['business']->id, 'type' => 'product', 'name' => 'Acc Coffee', 'description' => 'Coffee with milk']);
+
+    $this->actingAs($w['stranger'])->getJson(route('businesses.products.edit', [$w['business'], $product]))
+        ->assertForbidden()->assertJson(['message' => 'Unauthorized action.']);
+    $this->actingAs($w['stranger'])->putJson(route('businesses.products.update', [$w['business'], $product]), [])
+        ->assertForbidden()->assertJson(['message' => 'Unauthorized action.']);
+    $this->actingAs($w['stranger'])->deleteJson(route('businesses.products.destroy', [$w['business'], $product]))
+        ->assertForbidden()->assertJson(['message' => 'Unauthorized action.']);
+    $this->actingAs($w['stranger'])->getJson(route('businesses.products.edit', [$w['business'], 999999]))->assertNotFound();
+    $this->actingAs($w['stranger'])->deleteJson(route('businesses.services.destroy', [$w['business'], 999999]))->assertNotFound();
+
+    $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Acc Coffee']);
+});
+
 // --- Work profiles (Company) ---
 
 test('a refused work profile edit, update or delete answers 403 with an empty message, the update before validation', function () {
@@ -191,6 +208,19 @@ test('anyone signed in may register a work profile: CompanyRequest only guards a
         ->assertJsonMissingValidationErrors(['user_id']);
     $this->actingAs($w['admin'])->postJson(route('intrapreneurs.store'), [])
         ->assertUnprocessable()->assertJsonValidationErrors(['user_id', 'name', 'category_id', 'position', 'job_description']);
+});
+
+test('a stranger is refused the achievement form, save and delete with the message "Unauthorized."', function () {
+    $w = accWorld();
+
+    $this->actingAs($w['stranger'])->getJson(route('intrapreneurs.create_achievement', $w['company']))
+        ->assertForbidden()->assertJson(['message' => 'Unauthorized.']);
+    $this->actingAs($w['stranger'])->postJson(route('intrapreneurs.add_achievement', $w['company']), ['achievement' => 'Stranger award'])
+        ->assertForbidden()->assertJson(['message' => 'Unauthorized.']);
+    $this->actingAs($w['stranger'])->deleteJson(route('intrapreneurs.delete_achievement', $w['company']), ['index' => 0])
+        ->assertForbidden()->assertJson(['message' => 'Unauthorized.']);
+
+    $this->assertDatabaseHas('companies', ['id' => $w['company']->id, 'achievement' => '- First award']);
 });
 
 test('an admin edits and updates any work profile and adds an achievement through a form post', function () {
@@ -266,6 +296,16 @@ test('an unknown collab answers 404 to accept and reject', function () {
     $this->actingAs($w['owner'])->post('/collabs/999999/reject')->assertNotFound();
 });
 
+test('a refused collab request answers 403 with an empty message and sends nothing', function () {
+    $w = accWorld();
+    $w['stranger']->update(['is_visible' => false]);
+
+    $this->actingAs($w['owner'])->postJson(route('collabs.store', $w['stranger']))->assertForbidden()->assertJson(['message' => '']);
+    $this->actingAs($w['owner'])->postJson(route('collabs.store', $w['admin']))->assertForbidden()->assertJson(['message' => '']);
+
+    expect(Collab::count())->toBe(0)->and(Message::count())->toBe(0);
+});
+
 test('current behaviour: accepting does not check again that the sender is still visible', function () {
     $w = accWorld();
     $collab = Collab::create(['sender_id' => $w['owner']->id, 'recipient_id' => $w['stranger']->id, 'status' => 'pending']);
@@ -338,6 +378,17 @@ test('an unknown message answers 404', function () {
     $w = accWorld();
 
     $this->actingAs($w['owner'])->get('/inbox/999999')->assertNotFound();
+});
+
+test('a message sent to someone else answers 403 with an empty message to its sender and a stranger, and stays unread', function () {
+    $w = accWorld();
+    $message = Message::create(['sender_id' => $w['owner']->id, 'recipient_id' => $w['coOwner']->id, 'subject' => 'Hi', 'body' => 'Hello', 'type' => 'collab_invite']);
+
+    $this->actingAs($w['stranger'])->getJson(route('inbox.show', $message))->assertForbidden()->assertJson(['message' => '']);
+    $this->actingAs($w['owner'])->getJson(route('inbox.show', $message))->assertForbidden()->assertJson(['message' => '']);
+    $this->actingAs($w['stranger'])->get(route('inbox.show', $message))->assertForbidden();
+
+    expect($message->fresh()->read_at)->toBeNull();
 });
 
 // --- Admin routes ---
