@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -44,7 +45,7 @@ class CompanyRequest extends FormRequest
         }
 
         return [
-            'user_id' => ['required', Rule::exists('users', 'id')->where(fn ($users) => $users->where('role', '!=', 'admin'))],
+            'user_id' => ['required', Rule::exists('users', 'id')->where(fn ($users) => $users->where('role', '!=', User::ROLE_ADMIN))],
         ];
     }
 }

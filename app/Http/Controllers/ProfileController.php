@@ -40,10 +40,8 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $this->getUser($request);
-        $validated = $request->validated();
 
-        $user->fill(collect($validated)->except(['profile_photo', 'cv_file', 'activities_files', 'delete_activities_files', 'certification_files', 'delete_certification_files', 'skills', 'show_contact_details'])->toArray());
-
+        $user->fill($request->profileData());
         $user->show_contact_details = $request->boolean('show_contact_details');
 
         if ($request->boolean('delete_profile_photo')) {
@@ -70,7 +68,7 @@ class ProfileController extends Controller
         $user->save();
 
         if ($request->has('skills')) {
-            $user->syncSkillNames($validated['skills'] ?? null);
+            $user->syncSkillNames($request->validated('skills'));
         }
 
         return Redirect::route('profile.edit')->with('success', 'Profile updated!');

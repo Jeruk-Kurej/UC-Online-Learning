@@ -34,14 +34,12 @@
                     <td data-label="Actions">
                         <div class="flex flex-wrap justify-end gap-2 md:flex-nowrap">
                             <a href="{{ route('users.show', $user) }}" class="btn btn-secondary btn-sm">View</a>
-                            @if (auth()->user()?->isAdmin())
-                                <a href="{{ route('users.edit', $user) }}" class="btn btn-secondary btn-sm">Edit</a>
-                                @if (auth()->id() !== $user->id)
-                                    <form action="{{ route('users.toggle-status', $user) }}" method="POST" data-row-toggle="status">
-                                        @csrf
-                                        <button type="submit" data-status-button class="btn btn-sm {{ $user->is_visible ? 'btn-danger-outline' : 'btn-secondary' }}">{{ $user->is_visible ? 'Hide' : 'Show' }}</button>
-                                    </form>
-                                @endif
+                            <a href="{{ route('users.edit', $user) }}" class="btn btn-secondary btn-sm">Edit</a>
+                            @if (auth()->id() !== $user->id)
+                                <form action="{{ route('users.toggle-status', $user) }}" method="POST" data-row-toggle="status">
+                                    @csrf
+                                    <button type="submit" data-status-button class="btn btn-sm {{ $user->is_visible ? 'btn-danger-outline' : 'btn-secondary' }}">{{ $user->is_visible ? 'Hide' : 'Show' }}</button>
+                                </form>
                             @endif
                         </div>
                     </td>

@@ -77,7 +77,9 @@ test('admin creates a user with a hashed password and assigned businesses', func
     $w = userWorld();
     $business = Business::create(['user_id' => $w['student']->id, 'name' => 'Handed Over']);
 
-    $this->actingAs($w['admin'])->get(route('users.create'))->assertOk()->assertViewHas(['availableBusinesses', 'provinces']);
+    $this->actingAs($w['admin'])->get(route('users.create'))->assertOk()
+        ->assertViewHas('availableBusinesses', fn ($list) => $list->modelKeys() === [$business->id])
+        ->assertViewMissing('ownedBusinessIds')->assertViewMissing('provinces');
     $this->actingAs($w['admin'])->post(route('users.store'), userPayload(['owned_businesses' => [$business->id]]))
         ->assertRedirect(route('users.index'))
         ->assertSessionHas('success', "Success! The profile for 'New Person' has been created.");
@@ -120,7 +122,8 @@ test('update keeps the password unless given and moves business ownership', func
 
     $this->actingAs($w['admin'])->get(route('users.edit', $target))->assertOk()
         ->assertViewHas('userToEdit', fn ($u) => $u->is($target))
-        ->assertViewHas('ownedBusinessIds', [$kept->id, $dropped->id]);
+        ->assertViewHas('availableBusinesses', fn ($list) => $list->modelKeys() === [$gained->id])
+        ->assertViewMissing('ownedBusinessIds')->assertViewMissing('provinces');
 
     $this->actingAs($w['admin'])->put(route('users.update', $target), userPayload([
         'name' => 'Target Renamed', 'email' => 'target@example.com', 'password' => null, 'password_confirmation' => null,

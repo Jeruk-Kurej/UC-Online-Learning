@@ -119,7 +119,7 @@
                 <x-forms.field name="owned_businesses" label="Businesses to give to this user" :show-error="false">
                     <select name="owned_businesses[]" id="owned_businesses" data-tom-select="Choose businesses" multiple class="block w-full">
                         @foreach ($availableBusinesses as $b)
-                            <option value="{{ $b->id }}" {{ in_array($b->id, old('owned_businesses', $ownedBusinessIds)) ? 'selected' : '' }}>{{ $b->name }} (current owner: {{ $b->user->name ?? 'none' }})</option>
+                            <option value="{{ $b->id }}" {{ in_array($b->id, old('owned_businesses', [])) ? 'selected' : '' }}>{{ $b->name }} (current owner: {{ $b->user->name ?? 'none' }})</option>
                         @endforeach
                     </select>
                 </x-forms.field>

@@ -10,10 +10,8 @@ class StoreUserRequest extends UserFormRequest
     {
         return $this->accountRules('required|string|email|max:255|unique:users', ['required', 'confirmed', Rules\Password::defaults()])
             + $this->profileRules()
-            + [
-                'profile_photo_url' => 'nullable|image|max:5120',
-                'activities_doc_url' => 'nullable|mimes:pdf|max:10240',
-            ]
+            + $this->photoRules('profile_photo_url', 5120)
+            + ['activities_doc_url' => ['nullable', 'mimes:pdf', 'max:10240']]
             + $this->ownershipRules();
     }
 }
