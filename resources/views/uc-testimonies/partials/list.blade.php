@@ -1,6 +1,6 @@
 <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
     @forelse ($users as $user)
-        <article class="card flex h-full flex-col gap-4" id="testimony-card-{{ $user->id }}">
+        <article class="card flex h-full flex-col gap-4">
             <x-people.person-row :person="$user" variant="testimony">
                 <p class="truncate text-sm text-gray-600">{{ $user->current_status ?? 'Member' }}{{ $user->major ? ', ' . $user->major : '' }}</p>
                 <p class="mt-1"><x-admin.visibility-badge :visible="$user->is_visible" /></p>

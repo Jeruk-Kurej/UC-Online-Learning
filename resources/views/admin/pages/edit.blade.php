@@ -3,7 +3,7 @@
 
     <script id="initial-sections-data" type="application/json">@json($initialSections)</script>
 
-    <div class="mx-auto max-w-4xl" data-save-url="{{ route('pages.update', $page->slug, false) }}" x-data="sectionBuilder(JSON.parse(document.getElementById('initial-sections-data').textContent))">
+    <div class="mx-auto max-w-4xl" data-save-url="{{ route('pages.update', $page->slug, false) }}" x-data="sectionBuilder(JSON.parse(document.getElementById('initial-sections-data').textContent), @js($sectionTypeLabels))">
         <x-ui.page-header :title="'Edit ' . $page->title" subtitle="Add, remove, reorder and edit the sections of the page. Changes go live when you save.">
             <x-slot:actions>
                 <a href="{{ route($page->slug) }}" target="_blank" rel="noopener" class="btn btn-secondary">

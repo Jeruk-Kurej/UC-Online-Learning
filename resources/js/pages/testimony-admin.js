@@ -8,7 +8,6 @@ import showToast from '../lib/show-toast';
 
 const testimonyToggle = {
     counter: { selector: '#stat-featured-testimonies', fallback: NaN },
-    requireSuccess: true,
     notify: showToast,
     onError(error) {
         console.error('Error toggling featured status:', error);

@@ -56,7 +56,7 @@ const userToggle = {
     },
 };
 
-export async function submitToggle(button, url, { counter, notify, onError, requireSuccess }, row = null) {
+export async function submitToggle(button, url, { counter, notify, onError }, row = null) {
     if (!row && button.disabled) return;
     button.disabled = true;
 
@@ -64,10 +64,6 @@ export async function submitToggle(button, url, { counter, notify, onError, requ
         const data = await readJsonOrThrow(
             await sendJson(url, 'POST', undefined, { 'X-Requested-With': 'XMLHttpRequest' }),
         );
-        if (requireSuccess && !data.success) {
-            notify(data.message || 'An error occurred.', 'error');
-            return;
-        }
 
         const changesVisibility = button.hasAttribute('data-status-button');
         if (changesVisibility) showVisibility(row, data.is_visible);
