@@ -27,6 +27,28 @@ trait ResolvesRegionNames
     }
 
     /**
+     * What the province and city selects of a form need: every province, and for a saved record its province, the
+     * cities of that province and its city (nothing is selected on a new record).
+     *
+     * @return array{provinces: Collection, selectedProvinceId: ?string, availableCities: Collection, selectedCityId: ?string}
+     */
+    protected function regionFormData(?string $savedProvince, ?string $savedCity): array
+    {
+        $provinces = Province::orderBy('name')->get();
+        $selectedProvinceId = $this->selectedProvinceId($savedProvince);
+        $availableCities = $selectedProvinceId
+            ? Regency::where('province_id', $selectedProvinceId)->orderBy('name')->get()
+            : collect();
+
+        return [
+            'provinces' => $provinces,
+            'selectedProvinceId' => $selectedProvinceId,
+            'availableCities' => $availableCities,
+            'selectedCityId' => $this->selectedCityId($availableCities, $savedCity),
+        ];
+    }
+
+    /**
      * The id of the saved province, found without regard to case (the tables keep names in capitals or title case).
      */
     protected function selectedProvinceId(?string $savedName): ?string

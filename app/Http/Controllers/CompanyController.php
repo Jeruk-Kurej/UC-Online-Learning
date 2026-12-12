@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CompanyRequest;
 use App\Models\Category;
 use App\Models\Company;
-use App\Models\Province;
-use App\Models\Regency;
 use App\Models\User;
 use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
@@ -42,15 +40,11 @@ class CompanyController extends Controller
     public function create(): View
     {
         $categories = Category::all();
-        $provinces = Province::orderBy('name')->get();
 
         return view('work-profiles.create', [
             'company' => null,
             'categories' => $categories,
-            'provinces' => $provinces,
-            'selectedProvinceId' => null,
-            'availableCities' => collect(),
-            'selectedCityId' => null,
+            ...$this->regionFormData(null, null),
             'companyScales' => Company::SCALES,
             'owners' => $this->currentUserIsAdmin() ? User::nonAdmins()->orderBy('name')->get() : collect(),
             'cancelUrl' => $this->venturesHomeUrl(),
@@ -84,20 +78,11 @@ class CompanyController extends Controller
         $this->authorize('update', $company);
 
         $categories = Category::all();
-        $provinces = Province::orderBy('name')->get();
-
-        $selectedProvinceId = $this->selectedProvinceId($company->province);
-        $availableCities = $selectedProvinceId
-            ? Regency::where('province_id', $selectedProvinceId)->orderBy('name')->get()
-            : collect();
 
         return view('work-profiles.edit', [
             'company' => $company,
             'categories' => $categories,
-            'provinces' => $provinces,
-            'selectedProvinceId' => $selectedProvinceId,
-            'availableCities' => $availableCities,
-            'selectedCityId' => $this->selectedCityId($availableCities, $company->city),
+            ...$this->regionFormData($company->province, $company->city),
             'companyScales' => Company::SCALES,
         ]);
     }

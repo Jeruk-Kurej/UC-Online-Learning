@@ -13,6 +13,7 @@ use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RegencyController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\UcTestimonyController;
 use App\Http\Controllers\UserProfileController;
@@ -57,7 +58,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/business/{business}/edit', [BusinessController::class, 'edit'])->name('businesses.edit');
     Route::put('/business/{business}', [BusinessController::class, 'update'])->name('businesses.update');
     Route::delete('/business/{business}', [BusinessController::class, 'destroy'])->name('businesses.destroy');
-    Route::get('/api/regencies', [BusinessController::class, 'getRegencies'])->name('api.regencies');
+    Route::get('/api/regencies', [RegencyController::class, 'index'])->name('api.regencies');
 
     Route::get('/my-testimony', [UcTestimonyController::class, 'my'])->name('uc-testimonies.my');
     Route::post('/uc-testimonies', [UcTestimonyController::class, 'store'])->name('uc-testimonies.store');
