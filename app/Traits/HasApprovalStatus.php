@@ -40,6 +40,11 @@ trait HasApprovalStatus
         return $this->approval_status ?? ($this->is_visible ? self::APPROVAL_APPROVED : self::APPROVAL_PENDING);
     }
 
+    public function isApproved(): bool
+    {
+        return $this->status === self::APPROVAL_APPROVED;
+    }
+
     public function getStatusLabelAttribute(): string
     {
         return self::APPROVAL_STATUS_LABELS[$this->status] ?? self::APPROVAL_STATUS_LABELS[self::APPROVAL_PENDING];

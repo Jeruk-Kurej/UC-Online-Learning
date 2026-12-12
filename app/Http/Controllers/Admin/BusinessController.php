@@ -40,6 +40,7 @@ class BusinessController extends Controller
             'search' => $this->textInput($request, 'search'),
             'featured' => $this->textInput($request, 'featured'),
             'statusLabels' => Business::APPROVAL_STATUS_LABELS,
+            'statusDialogLabels' => array_replace(array_flip([Business::APPROVAL_PENDING, Business::APPROVAL_APPROVED, Business::APPROVAL_NEEDS_REVISION, Business::APPROVAL_REJECTED]), Business::APPROVAL_STATUS_LABELS),
         ] + $this->listStats($viewType));
     }
 

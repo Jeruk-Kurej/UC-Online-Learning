@@ -95,10 +95,9 @@
                     <div>
                         <label for="statusSelect" class="field-label">New status</label>
                         <select name="status" id="statusSelect" data-status-select class="field-input">
-                            <option value="pending">{{ $statusLabels['pending'] }}</option>
-                            <option value="approved">{{ $statusLabels['approved'] }}</option>
-                            <option value="need_revision">{{ $statusLabels['need_revision'] }}</option>
-                            <option value="rejected">{{ $statusLabels['rejected'] }}</option>
+                            @foreach ($statusDialogLabels as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
                         </select>
                     </div>
 
