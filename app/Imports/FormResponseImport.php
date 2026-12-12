@@ -37,10 +37,6 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
 
     protected $importType = null;
 
-    protected $errors = [];
-
-    protected $successCount = 0;
-
     protected $skippedCount = 0;
 
     private static bool $debugKeysDumped = false;
@@ -105,8 +101,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
                 $this->importCompany($user, strtoupper(trim($companyName)), $row);
             }
 
-            $this->successCount++;
-            $this->updateProgress('success');
+            $this->updateProgress(true);
 
             return $user;
         } catch (\Exception $e) {

@@ -12,7 +12,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
@@ -72,25 +71,13 @@ class BusinessController extends Controller
             'file' => 'required|mimes:xlsx,xls,csv|max:20480',
         ]);
 
-        try {
-            [$importId, $format] = $this->queueImport($request->file('file'));
-
-            session(['active_import' => $importId]);
-
-            if ($request->wantsJson()) {
-                return $this->importQueuedJson($importId, $format, "Import queued! Format: {$format}.");
-            }
-
-            return back()->with('success', "Import queued! Format: {$format}. Processing ~1500 rows in background...")
-                ->with('importId', $importId);
-        } catch (\Exception $e) {
-            Log::error('Import error: '.$e->getMessage());
-            if ($request->wantsJson()) {
-                return $this->importFailedJson($e);
-            }
-
-            return back()->withErrors(['error' => $e->getMessage()]);
-        }
+        return $this->startImport($request, 'active_import', 'Import error',
+            queuedText: fn (string $format) => "Import queued! Format: {$format}.",
+            queuedRedirect: fn (string $importId, string $format) => back()
+                ->with('success', "Import queued! Format: {$format}. Processing ~1500 rows in background...")
+                ->with('importId', $importId),
+            failedRedirect: fn (\Exception $e) => back()->withErrors(['error' => $e->getMessage()]),
+        );
     }
 
     // --- List and statistics (entrepreneur businesses or intrapreneur work profiles) ---

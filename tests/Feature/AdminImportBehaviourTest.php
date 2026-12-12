@@ -315,6 +315,70 @@ test('the business import that cannot be queued answers 500 JSON or goes back wi
     expect(Storage::disk('local')->allFiles('imports'))->toBe([]);
 });
 
+// --- Both imports: raw replies and limits ---
+
+test('the queued JSON of both imports lists success, importId, format and message in that order', function (string $route, string $message) {
+    Storage::fake('local');
+    Excel::fake();
+
+    $response = $this->actingAs(User::factory()->admin()->create())->postJson(route($route), ['file' => impFile('entrepreneur.csv')]);
+
+    $importId = $response->json('importId');
+    expect($response->getContent())->toBe('{"success":true,"importId":"'.$importId.'","format":"Form Response","message":"'.$message.'"}');
+})->with([
+    'user import' => ['users.import', 'Import started (Form Response)! Format auto-detected.'],
+    'business import' => ['businesses.import', 'Import queued! Format: Form Response.'],
+]);
+
+test('the failed JSON of both imports lists success before message', function (string $route) {
+    Storage::fake('local');
+    Excel::shouldReceive('queueImport')->once()->andThrow(new RuntimeException('queue is down'));
+
+    $response = $this->actingAs(User::factory()->admin()->create())->postJson(route($route), ['file' => impFile('entrepreneur.csv')]);
+
+    $response->assertStatus(500);
+    expect($response->getContent())->toBe('{"success":false,"message":"Import failed: queue is down"}');
+})->with(['users.import', 'businesses.import']);
+
+test('an AJAX import that does not ask for JSON is answered with the redirect', function (string $route, string $flash) {
+    Storage::fake('local');
+    Excel::fake();
+
+    $this->actingAs(User::factory()->admin()->create())->from('/admin/business')
+        ->post(route($route), ['file' => impFile('entrepreneur.csv')], ['X-Requested-With' => 'XMLHttpRequest'])
+        ->assertRedirect('/admin/business')
+        ->assertSessionHas($flash);
+})->with([
+    'user import' => ['users.import', 'import_success'],
+    'business import' => ['businesses.import', 'success'],
+]);
+
+test('the user import without JSON flashes no import id', function () {
+    Storage::fake('local');
+    Excel::fake();
+
+    $this->actingAs(User::factory()->admin()->create())->from('/admin/users')->post(route('users.import'), ['file' => impFile('entrepreneur.csv')])
+        ->assertRedirect('/admin/users')
+        ->assertSessionMissing('importId')
+        ->assertSessionMissing('active_import');
+});
+
+test('the user import raises the time limit to 300 seconds and the memory limit to 512M', function () {
+    Storage::fake('local');
+    Excel::fake();
+    $memory = ini_get('memory_limit');
+    $seconds = (int) ini_get('max_execution_time');
+    ini_set('memory_limit', '1024M');
+    set_time_limit(0);
+
+    $this->actingAs(User::factory()->admin()->create())->postJson(route('users.import'), ['file' => impFile('entrepreneur.csv')])->assertOk();
+
+    $after = [ini_get('memory_limit'), ini_get('max_execution_time')];
+    ini_set('memory_limit', $memory);
+    set_time_limit($seconds);
+    expect($after)->toBe(['512M', '300']);
+});
+
 // --- Import progress ---
 
 test('progress for an unknown import reads as processing with zero counters', function () {
@@ -343,26 +407,61 @@ test('progress returns the cached state with its extra keys and the counters as 
         ]);
 });
 
+test('progress for a cached state that is empty reads as processing', function (mixed $state) {
+    Cache::put('import_empty-state', $state, 60);
+
+    $this->actingAs(User::factory()->admin()->create())->getJson('/import-progress/empty-state')
+        ->assertOk()
+        ->assertExactJson(['status' => 'processing', 'errors' => [], 'total' => 0, 'current' => 0, 'success' => 0, 'skipped' => 0]);
+})->with([
+    'empty list' => [[]],
+    'false' => [false],
+]);
+
+test('progress turns each counter the cache holds as text into an integer', function (string $counter) {
+    Cache::forever("import_text-counter_{$counter}", '5');
+
+    $this->actingAs(User::factory()->admin()->create())->getJson('/import-progress/text-counter')
+        ->assertOk()
+        ->assertExactJson(['status' => 'processing', 'errors' => [], 'total' => 0, 'current' => 0, 'success' => 0, 'skipped' => 0, $counter => 5]);
+})->with(['total', 'current', 'success', 'skipped']);
+
+test('progress writes the cached keys first, then total, current, success and skipped, and the counters replace cached ones in place', function () {
+    Cache::put('import_order', ['status' => 'completed', 'errors' => ['x'], 'note' => 'kept'], 60);
+    Cache::put('import_stale', ['total' => 99, 'status' => 'processing', 'errors' => [], 'skipped' => 'old'], 60);
+    Cache::forever('import_order_total', 12);
+    Cache::forever('import_order_current', 11);
+    Cache::forever('import_order_success', 9);
+    Cache::forever('import_order_skipped', 2);
+    Cache::forever('import_stale_total', 3);
+    $admin = User::factory()->admin()->create();
+
+    expect($this->actingAs($admin)->get(route('import.progress', 'order'))->getContent())
+        ->toBe('{"status":"completed","errors":["x"],"note":"kept","total":12,"current":11,"success":9,"skipped":2}')
+        ->and($this->actingAs($admin)->get(route('import.progress', 'stale'))->getContent())
+        ->toBe('{"total":3,"status":"processing","errors":[],"skipped":0,"current":0,"success":0}');
+});
+
 // --- Active import check and clear ---
 
 test('the import check takes the first filled session key in a fixed order', function (array $session, ?string $expected) {
     $this->actingAs(User::factory()->admin()->create())->withSession($session)->getJson(route('import.check'))
         ->assertOk()->assertExactJson(['importId' => $expected]);
 })->with([
-    'business before the rest' => [['active_import' => 'a', 'importId' => 'b', 'active_business_import_id' => 'c', 'active_user_import_id' => 'd'], 'a'],
-    'flashed import id next' => [['importId' => 'b', 'active_business_import_id' => 'c', 'active_user_import_id' => 'd'], 'b'],
-    'business import id next' => [['active_business_import_id' => 'c', 'active_user_import_id' => 'd'], 'c'],
+    'business before the rest' => [['active_import' => 'a', 'importId' => 'b', 'active_user_import_id' => 'd'], 'a'],
+    'flashed import id next' => [['importId' => 'b', 'active_user_import_id' => 'd'], 'b'],
     'user import last' => [['active_user_import_id' => 'd'], 'd'],
     'an empty value is skipped' => [['active_import' => '', 'active_user_import_id' => 'd'], 'd'],
+    'an empty business key falls through to the flashed id' => [['active_import' => '', 'importId' => 'b', 'active_user_import_id' => 'd'], 'b'],
 ]);
 
-test('clearing the active import forgets the four keys, keeps the rest and answers cleared', function () {
+test('clearing the active import forgets the three keys, keeps the rest and answers cleared', function () {
     $this->actingAs(User::factory()->admin()->create())
-        ->withSession(['active_import' => 'a', 'importId' => 'b', 'active_business_import_id' => 'c', 'active_user_import_id' => 'd', 'unrelated' => 'stays'])
+        ->withSession(['active_import' => 'a', 'importId' => 'b', 'active_user_import_id' => 'd', 'unrelated' => 'stays'])
         ->post(route('import.clear'))
         ->assertOk()
         ->assertExactJson(['status' => 'cleared'])
-        ->assertSessionMissing(['active_import', 'importId', 'active_business_import_id', 'active_user_import_id'])
+        ->assertSessionMissing(['active_import', 'importId', 'active_user_import_id'])
         ->assertSessionHas('unrelated', 'stays');
 });
 
@@ -531,6 +630,89 @@ test('currently a failed import leaves its cached state on processing', function
     ($importer->registerEvents()[ImportFailed::class])(new ImportFailed(new RuntimeException('boom')));
 
     expect(Cache::get('import_failed'))->toBe(['status' => 'processing', 'errors' => []]);
+});
+
+// --- Import progress: how long the cache keeps it ---
+
+test('the progress state of a started import expires after 60 minutes while its four counters stay', function () {
+    $this->travelTo('2026-12-01 10:00:00');
+    $importer = new UCOStudentImport('ttl-start');
+
+    ($importer->registerEvents()[BeforeImport::class])(new BeforeImport(impReader(['Sheet1' => 10]), $importer));
+
+    $this->travelTo('2026-12-01 10:59:59');
+    expect(Cache::get('import_ttl-start'))->toBe(['status' => 'processing', 'errors' => []]);
+
+    $this->travelTo('2026-12-01 11:00:00');
+    expect(Cache::get('import_ttl-start'))->toBeNull();
+
+    $this->travelTo('2027-12-01 11:00:00');
+    expect([Cache::get('import_ttl-start_total'), Cache::get('import_ttl-start_current'), Cache::get('import_ttl-start_success'), Cache::get('import_ttl-start_skipped')])->toBe([7, 0, 0, 0]);
+    $this->actingAs(User::factory()->admin()->create())->getJson('/import-progress/ttl-start')
+        ->assertExactJson(['status' => 'processing', 'errors' => [], 'total' => 7, 'current' => 0, 'success' => 0, 'skipped' => 0]);
+});
+
+test('a skipped row keeps the progress state for 60 minutes from the moment it is recorded', function () {
+    $this->travelTo('2026-12-01 10:00:00');
+    Cache::put('import_ttl-skip', ['status' => 'processing', 'errors' => []], now()->addMinutes(60));
+
+    $this->travelTo('2026-12-01 10:30:00');
+    (new UCOStudentImport('ttl-skip'))->array([impUcoRow([3 => 'Made Up Student'])]);
+
+    $this->travelTo('2026-12-01 11:29:59');
+    expect(Cache::get('import_ttl-skip'))->toBe(['status' => 'processing', 'errors' => ['Row has no email and no NIS']]);
+
+    $this->travelTo('2026-12-01 11:30:00');
+    expect(Cache::get('import_ttl-skip'))->toBeNull();
+});
+
+test('the completed state is kept for 60 minutes from the end of the import', function () {
+    $this->travelTo('2026-12-01 10:00:00');
+    Cache::put('import_ttl-end', ['status' => 'processing', 'errors' => []], now()->addMinutes(60));
+    $importer = new UCOStudentImport('ttl-end');
+
+    $this->travelTo('2026-12-01 10:45:00');
+    ($importer->registerEvents()[AfterImport::class])(new AfterImport(app(Reader::class), $importer));
+
+    $this->travelTo('2026-12-01 11:44:59');
+    expect(Cache::get('import_ttl-end'))->toBe(['status' => 'completed', 'errors' => []]);
+
+    $this->travelTo('2026-12-01 11:45:00');
+    expect(Cache::get('import_ttl-end'))->toBeNull();
+});
+
+// --- Import progress: odd cached states ---
+
+test('a skipped row starts a fresh processing state or a fresh reason list when the cached one is missing or not a list', function (bool $cached, mixed $state, array $expected) {
+    if ($cached) {
+        Cache::put('import_odd-skip', $state, 60);
+    }
+
+    (new UCOStudentImport('odd-skip'))->array([impUcoRow([3 => 'Made Up Student'])]);
+
+    expect(Cache::get('import_odd-skip'))->toBe($expected);
+})->with([
+    'nothing cached' => [false, null, ['status' => 'processing', 'errors' => ['Row has no email and no NIS']]],
+    'text instead of a state' => [true, 'broken', ['status' => 'processing', 'errors' => ['Row has no email and no NIS']]],
+    'a state without errors' => [true, ['status' => 'completed'], ['status' => 'completed', 'errors' => ['Row has no email and no NIS']]],
+    'errors as text' => [true, ['status' => 'processing', 'errors' => 'none', 'note' => 'kept'], ['status' => 'processing', 'errors' => ['Row has no email and no NIS'], 'note' => 'kept']],
+]);
+
+test('a finished import whose state the cache no longer holds turns completed with no errors', function () {
+    $importer = new UCOStudentImport('end-gone');
+
+    ($importer->registerEvents()[AfterImport::class])(new AfterImport(app(Reader::class), $importer));
+
+    expect(Cache::get('import_end-gone'))->toBe(['status' => 'completed', 'errors' => []]);
+});
+
+test('an importer without an id records no skipped reason and no counter', function () {
+    (new UCOStudentImport)->array([impUcoRow([3 => 'Made Up Student']), impUcoRow([0 => 'N20', 3 => 'Made Up Student'])]);
+
+    expect(Cache::get('import_'))->toBeNull()
+        ->and(Cache::get('import__current'))->toBeNull()
+        ->and(Cache::get('import__success'))->toBeNull()
+        ->and(Cache::get('import__skipped'))->toBeNull();
 });
 
 // --- UCOStudentImport: shape ---
