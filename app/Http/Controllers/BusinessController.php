@@ -24,6 +24,7 @@ use Illuminate\View\View;
  */
 class BusinessController extends Controller
 {
+    use Concerns\PreparesCollabAction;
     use Concerns\ResolvesRegionNames;
 
     public function index(Request $request): View|Response
@@ -76,7 +77,7 @@ class BusinessController extends Controller
             'business' => $business,
             'canManageBusiness' => $canManage,
             'showReviewNotice' => $canManage && ! $business->isPublic(),
-            'collabStatus' => auth()->check() && $business->user_id && auth()->id() !== $business->user_id ? auth()->user()->collabStatusWith($business->public_owner) : null,
+            ...$this->collabActionData($business->public_owner, $business->user_id),
             'showRevenue' => $canManage,
             'offersProducts' => in_array($business->offering_mode, ['product', 'both']),
             'offersServices' => in_array($business->offering_mode, ['service', 'both']),

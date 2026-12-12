@@ -420,3 +420,22 @@ test('an earlier invitation follows a resend in the same direction and only invi
     $this->actingAs($w['alice'])->get(route('inbox.show', $receipt))->assertOk()
         ->assertViewHas('collab', null)->assertDontSee('This request is no longer active.');
 });
+
+// --- Profile and business request forms ---
+
+test('both collab forms post to the same person and only the profile uses the small button', function () {
+    $w = colWorld();
+    $business = Business::factory()->for($w['bob'])->approved()->create();
+    $this->actingAs($w['alice']);
+
+    foreach ([
+        [route('users.show', $w['bob']), 'btn btn-primary btn-sm', 'Send a collab request'],
+        [route('businesses.show', $business), 'btn btn-primary', 'Collab with the owner'],
+    ] as [$url, $classes, $label]) {
+        $html = $this->get($url)->assertOk()->getContent();
+        $form = '<form action="'.route('collabs.store', $w['bob']).'" method="POST">';
+        expect(substr_count($html, $form))->toBe(1);
+        $contents = str($html)->after($form)->before('</form>')->toString();
+        expect($contents)->toContain('name="_token"', '<button type="submit" class="'.$classes.'">', $label);
+    }
+});

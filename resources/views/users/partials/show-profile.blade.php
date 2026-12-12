@@ -9,7 +9,7 @@
             </div>
         </div>
 
-        @if (Auth::check() && (Auth::user()->isAdmin() || Auth::user()->canCollabWith($user)))
+        @if (Auth::user()?->isAdmin() || $collabPerson)
             <div class="flex flex-wrap gap-2">
                 @if (Auth::user()->isAdmin())
                     <a href="{{ route('users.edit', $user) }}" class="btn btn-secondary btn-sm">
@@ -18,21 +18,7 @@
                     </a>
                 @endif
 
-                @if (Auth::user()->canCollabWith($user))
-                    @if ($collabStatus === \App\Models\Collab::STATUS_ACCEPTED)
-                        <span class="badge badge-success text-sm"><i class="bi bi-person-check" aria-hidden="true"></i> Connected</span>
-                    @elseif ($collabStatus === \App\Models\Collab::STATUS_PENDING)
-                        <span class="badge badge-warning text-sm"><i class="bi bi-clock-history" aria-hidden="true"></i> Collab request sent</span>
-                    @else
-                        <form action="{{ route('collabs.store', $user) }}" method="POST">
-                            @csrf
-                            <button type="submit" class="btn btn-primary btn-sm">
-                                <i class="bi bi-person-plus" aria-hidden="true"></i>
-                                Send a collab request
-                            </button>
-                        </form>
-                    @endif
-                @endif
+                <x-people.collab-action :person="$collabPerson" :status="$collabStatus" button-label="Send a collab request" connected-label="Connected" small />
             </div>
         @endif
 
