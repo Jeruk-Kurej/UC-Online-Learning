@@ -1,13 +1,17 @@
 // --- JSON requests to the app: the page's CSRF token and JSON headers on every call ---
-// sendJson(url, method, body?, headers?) returns the fetch promise; readJsonOrThrow(response) parses the reply and
+// csrfToken() is the one place that reads the token from the page. sendJson(url, method, body?, headers?) returns the fetch promise; readJsonOrThrow(response) parses the reply and
 // throws the parsed body when the status is not 2xx.
+
+export function csrfToken() {
+    return document.querySelector('meta[name="csrf-token"]').content;
+}
 
 export function sendJson(url, method, body = undefined, headers = {}) {
     return fetch(url, {
         method,
         headers: {
             'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            'X-CSRF-TOKEN': csrfToken(),
             Accept: 'application/json',
             ...headers,
         },
