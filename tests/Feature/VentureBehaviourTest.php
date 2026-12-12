@@ -445,7 +445,46 @@ test('the business page hands the manage flag and the revenue only to its owner,
     ]);
 });
 
-// --- Business forms ---
+// --- Venture forms ---
+
+test('business owner options are only loaded for admins and editing keeps the selected co-owners', function () {
+    $w = venWorld();
+    withRegionTables();
+    $business = Business::factory()->for($w['owner'])->approved()->create();
+    $business->members()->attach($w['stranger']->id);
+
+    foreach ([route('businesses.create'), route('businesses.edit', $business)] as $url) {
+        $this->actingAs($w['owner'])->get($url)->assertOk()
+            ->assertViewHas('users', fn ($users) => $users->isEmpty())
+            ->assertDontSee('name="owner_ids[]"', false);
+
+        $admin = $this->actingAs($w['admin'])->get($url)->assertOk()
+            ->assertViewHas('users', fn ($users) => $users->modelKeys() === [$w['owner']->id, $w['stranger']->id])
+            ->assertSee('name="owner_ids[]"', false);
+    }
+
+    $admin->assertViewHas('memberIds', [$w['stranger']->id])
+        ->assertSee('value="'.$w['stranger']->id.'" selected', false);
+});
+
+test('the work profile form asks for a student only when an admin creates a profile', function () {
+    $w = venWorld();
+    withRegionTables();
+    $company = Company::factory()->for($w['owner'])->approved()->create();
+
+    foreach ([$w['admin'], $w['owner']] as $actor) {
+        $create = $this->actingAs($actor)->get(route('intrapreneurs.create'))->assertOk()
+            ->assertViewIs('work-profiles.form')->assertViewHas('company', null)
+            ->assertSee('action="'.route('intrapreneurs.store').'"', false)
+            ->assertDontSee('Delete work profile');
+        expect(str_contains($create->getContent(), 'name="user_id"'))->toBe($actor->isAdmin());
+
+        $this->get(route('intrapreneurs.edit', $company))->assertOk()
+            ->assertDontSee('name="user_id"', false)
+            ->assertSee('href="'.route('intrapreneurs.show', $company).'"', false)
+            ->assertSee('Delete work profile');
+    }
+});
 
 test('a student registering an empty business gets errors for name, description, category and mode, never for the owner, and nothing is stored', function () {
     $w = venWorld();
