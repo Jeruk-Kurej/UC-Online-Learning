@@ -12,7 +12,7 @@ use Maatwebsite\Excel\Events\ImportFailed;
 
 /**
  * Progress of an import (ImportProgress, read by the import progress card): totals before, counters per row, skipped
- * rows with their reason, and the completed state. Needs $importId, $successCount and $skippedCount on the importer,
+ * rows with their reason, and the completed state. Needs $importId and $skippedCount on the importer,
  * plus the log lines it writes (startedLogLine, completedLogLine, skippedLogLine) and headerRows().
  * The progress card is for admins and may name an email; the log is read by more people and never carries personal data.
  * The uploaded sheet (names, phones, links) is deleted when the import has finished or failed.
@@ -72,13 +72,13 @@ trait TracksImportProgress
         }
     }
 
-    private function updateProgress(string $status): void
+    private function updateProgress(bool $success): void
     {
         if (! $this->importId) {
             return;
         }
 
-        ImportProgress::advance($this->importId, $status === 'success');
+        ImportProgress::advance($this->importId, $success);
     }
 
     /**
@@ -97,7 +97,7 @@ trait TracksImportProgress
     {
         $this->skippedCount++;
         Log::warning($this->skippedLogLine(preg_replace('/\S+@\S+/', '<email>', $reason)));
-        $this->updateProgress('skipped');
+        $this->updateProgress(false);
 
         if ($this->importId) {
             ImportProgress::addError($this->importId, $reason);

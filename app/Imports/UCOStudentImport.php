@@ -146,7 +146,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             }
 
             $this->successCount++;
-            $this->updateProgress('success');
+            $this->updateProgress(true);
         } catch (\Exception $e) {
             $this->skip("Exception: {$this->safeMessage($e)}");
             Log::error("[UCOStudentImport] Error: {$this->safeMessage($e)}", ['exception' => $e::class]);
