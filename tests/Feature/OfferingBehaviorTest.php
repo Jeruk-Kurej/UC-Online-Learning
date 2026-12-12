@@ -207,3 +207,59 @@ test('an offering shows a number only for fixed or negotiable prices', function 
         ->price_text->toBe('Ask for the price')
         ->has_photo->toBeFalse();
 });
+
+test('detailPayload builds the dialog fields with and without photo, price and WhatsApp', function () {
+    $owner = User::factory()->create();
+    $withWhatsapp = Business::factory()->for($owner)->approved()->create(['whatsapp' => '08123456789']);
+    $withoutWhatsapp = Business::factory()->for($owner)->approved()->create(['whatsapp' => null]);
+
+    $product = Product::create([
+        'business_id' => $withWhatsapp->id,
+        'type' => 'product',
+        'name' => 'Kopi Susu',
+        'description' => 'Fresh brew',
+        'price' => 25000,
+        'price_type' => 'fixed',
+        'photo_url' => 'https://example.test/kopi.jpg',
+        'photo_caption' => 'Iced cup',
+    ]);
+
+    $service = Product::create([
+        'business_id' => $withoutWhatsapp->id,
+        'type' => 'service',
+        'name' => 'Branding',
+        'description' => 'Logo & identity',
+        'price' => null,
+        'price_type' => 'customize',
+        'photo_url' => null,
+        'photo_caption' => null,
+    ]);
+
+    expect($product->detailPayload($withWhatsapp))->toBe([
+        'name' => 'Kopi Susu',
+        'description' => 'Fresh brew',
+        'price' => $product->price,
+        'price_type' => 'fixed',
+        'photo_url' => 'https://example.test/kopi.jpg',
+        'photo_caption' => 'Iced cup',
+        'formatted_price' => '25.000',
+        'price_text' => 'Ask for the price',
+        'price_type_label' => 'Fixed price',
+        'whatsapp_link' => $withWhatsapp->whatsappLinkFor($product),
+        'type' => 'product',
+    ]);
+
+    expect($service->detailPayload($withoutWhatsapp))->toBe([
+        'name' => 'Branding',
+        'description' => 'Logo & identity',
+        'price' => null,
+        'price_type' => 'customize',
+        'photo_url' => null,
+        'photo_caption' => null,
+        'formatted_price' => null,
+        'price_text' => 'Price depends on the order',
+        'price_type_label' => null,
+        'whatsapp_link' => null,
+        'type' => 'service',
+    ]);
+});

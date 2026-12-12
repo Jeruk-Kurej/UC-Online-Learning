@@ -14,6 +14,7 @@ class PageController extends Controller
             'page' => $page,
             'initialSections' => Page::sectionsFor($page),
             'sectionTypes' => Page::SECTION_TYPES,
+            'sectionTypeLabels' => Page::sectionTypeLabels(),
             'featureIcons' => Page::FEATURE_ICONS,
         ]);
     }

@@ -22,6 +22,11 @@ class Page extends Model
         'cta_banner' => ['label' => 'Call to action', 'icon' => 'bi-megaphone'],
     ];
 
+    public static function sectionTypeLabels(): array
+    {
+        return array_map(fn (array $section): string => $section['label'], self::SECTION_TYPES);
+    }
+
     // --- Icons a feature card can pick ---
 
     public const FEATURE_ICONS = [

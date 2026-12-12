@@ -1,24 +1,19 @@
 @layer components {
     /* --- Form fields: label above, 16px text, 44px high, one border colour; --- */
-    .field-label,
-    label.form-label-custom {
+    .field-label {
         @apply mb-1.5 block text-sm font-semibold text-gray-800;
     }
 
-    .field-input,
-    .form-input-custom {
+    .field-input {
         @apply block w-full rounded-md border border-gray-400 bg-white px-3 text-base text-gray-900 placeholder:text-gray-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300 disabled:bg-gray-100 disabled:text-gray-600;
     }
 
     input.field-input,
-    select.field-input,
-    input.form-input-custom,
-    select.form-input-custom {
+    select.field-input {
         @apply h-11;
     }
 
-    textarea.field-input,
-    textarea.form-input-custom {
+    textarea.field-input {
         @apply py-2.5;
     }
 
@@ -76,7 +71,6 @@
         font-size: 1rem !important;
     }
 
-    .ts-wrapper.form-input-custom,
     .ts-wrapper.field-input {
         border: none !important;
         height: auto !important;

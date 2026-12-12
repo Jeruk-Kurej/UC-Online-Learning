@@ -1,22 +1,15 @@
 // --- About page section builder: add, remove, reorder and edit sections, then save as JSON ---
-// x-data="sectionBuilder(initialSections)" with data-save-url on the same element; the server always sends at least the default sections (Page::sectionsFor).
+// x-data="sectionBuilder(initialSections, sectionLabels)" with data-save-url on the same element; the server always sends at least the default sections (Page::sectionsFor).
 
 import { confirmAction } from '../lib/confirm-form';
 import { sendJson } from '../lib/json-request';
 
-export default function sectionBuilder(initialSections) {
+export default function sectionBuilder(initialSections, sectionLabels = {}) {
     return {
         sections: initialSections,
 
         getSectionTypeName(type) {
-            const names = {
-                hero: 'Page title',
-                feature_cards: 'Cards',
-                stats_grid: 'Numbers',
-                text_block: 'Text',
-                cta_banner: 'Call to action',
-            };
-            return names[type] || 'Section';
+            return sectionLabels[type] || 'Section';
         },
 
         addSection(type) {
