@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Models\Business;
 use App\Models\Category;
 use App\Models\User;
 use App\Support\StartingPassword;
@@ -262,7 +263,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'academic_heritage' => $studentYear ? 'Join UC Online '.$studentYear : null,
             'logo_url' => $rawLogoUrl,
             'type' => 'entrepreneur',
-            'approval_status' => 'approved',
+            'approval_status' => Business::APPROVAL_APPROVED,
             'is_visible' => true,
         ], fn ($v) => $v !== null));
 

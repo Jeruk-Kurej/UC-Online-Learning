@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Concerns\QueuesImports;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ApprovalStatusRequest;
 use App\Models\Business;
 use App\Models\Company;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,28 +39,24 @@ class BusinessController extends Controller
             'status' => $this->textInput($request, 'status'),
             'search' => $this->textInput($request, 'search'),
             'featured' => $this->textInput($request, 'featured'),
+            'statusLabels' => Business::APPROVAL_STATUS_LABELS,
+            'statusDialogLabels' => array_replace(array_flip([Business::APPROVAL_PENDING, Business::APPROVAL_APPROVED, Business::APPROVAL_NEEDS_REVISION, Business::APPROVAL_REJECTED]), Business::APPROVAL_STATUS_LABELS),
         ] + $this->listStats($viewType));
     }
 
-    public function updateStatus(Request $request, Business $business): RedirectResponse
+    public function updateStatus(ApprovalStatusRequest $request, Business $business): RedirectResponse
     {
-        $status = $this->validatedStatus($request);
-        $business->applyApprovalStatus($status, $request->input('rejection_reason'));
-
-        return back()->with('success', 'Business status updated to '.ucfirst(str_replace('_', ' ', (string) $status)));
+        return $this->applyStatus($request, $business, 'Business');
     }
 
-    public function updateCompanyStatus(Request $request, Company $company): RedirectResponse
+    public function updateCompanyStatus(ApprovalStatusRequest $request, Company $company): RedirectResponse
     {
-        $status = $this->validatedStatus($request);
-        $company->applyApprovalStatus($status, $request->input('rejection_reason'));
-
-        return back()->with('success', 'Company status updated to '.ucfirst(str_replace('_', ' ', (string) $status)));
+        return $this->applyStatus($request, $company, 'Company');
     }
 
     public function toggleFeatured(Request $request, Business $business): RedirectResponse|JsonResponse
     {
-        if ($business->approval_status !== 'approved') {
+        if ($business->approval_status !== Business::APPROVAL_APPROVED) {
             return $this->reply($request, 'Only approved businesses can be featured.', false);
         }
 
@@ -138,23 +135,21 @@ class BusinessController extends Controller
 
         return [
             'totalBusinesses' => $all()->count(),
-            'approvedBusinesses' => $all()->where('approval_status', 'approved')->count(),
-            'pendingBusinesses' => $all()->where('approval_status', 'pending')->count(),
-            'rejectedBusinesses' => $all()->whereIn('approval_status', ['rejected', 'need_revision'])->count(),
+            'approvedBusinesses' => $all()->where('approval_status', Business::APPROVAL_APPROVED)->count(),
+            'pendingBusinesses' => $all()->where('approval_status', Business::APPROVAL_PENDING)->count(),
+            'rejectedBusinesses' => $all()->whereIn('approval_status', Business::APPROVAL_STATUSES_WITH_REASON)->count(),
             'featuredBusinessesCount' => $viewType === 'intrapreneur' ? 0 : $all()->where('is_featured', true)->count(),
         ];
     }
 
     // --- Helpers ---
 
-    private function validatedStatus(Request $request): string
+    private function applyStatus(ApprovalStatusRequest $request, Business|Company $item, string $noun): RedirectResponse
     {
-        $this->validate($request, [
-            'status' => 'required|in:approved,rejected,need_revision,pending',
-            'rejection_reason' => 'required_if:status,rejected,need_revision',
-        ]);
+        $status = $request->input('status');
+        $item->applyApprovalStatus($status, $request->input('rejection_reason'));
 
-        return $request->input('status');
+        return back()->with('success', $noun.' status updated to '.ucfirst(str_replace('_', ' ', (string) $status)));
     }
 
     /**

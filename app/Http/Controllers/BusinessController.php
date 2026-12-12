@@ -224,7 +224,7 @@ class BusinessController extends Controller
         $data['user_id'] = $isAdmin ? $data['user_id'] : Auth::id();
         $data['type'] = 'entrepreneur';
         $data['is_visible'] = $isAdmin;
-        $data['approval_status'] = $isAdmin ? 'approved' : 'pending';
+        $data['approval_status'] = Business::initialApprovalStatusFor(Auth::user());
 
         if ($request->hasFile('logo')) {
             $data['logo_url'] = $this->storeLogo($request->file('logo'));
@@ -334,7 +334,7 @@ class BusinessController extends Controller
 
         return [
             'viewType' => $viewType,
-            'isPending' => $this->textInput($request, 'status') === 'pending',
+            'isPending' => $this->textInput($request, 'status') === Business::APPROVAL_PENDING,
             'provinceCityMap' => $locations
                 ->filter(fn ($row) => $row->province !== null && $row->city !== null)
                 ->groupBy('province')

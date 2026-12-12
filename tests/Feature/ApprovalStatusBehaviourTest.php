@@ -379,3 +379,93 @@ test('people who manage a work profile read the notice with the work profile wor
     'need revision' => ['need_revision', ['border-amber-300 bg-amber-50 rounded-lg border p-4 mb-8', 'Changes requested The admin team asked for changes. Edit the work profile and save it to send it back for review. Message from the admin team: Say what you do.']],
     'rejected' => ['rejected', ['border-red-300 bg-red-50 rounded-lg border p-4 mb-8', 'Not approved The admin team did not approve this work profile, so only you and the admin team can see it. Message from the admin team: Say what you do.']],
 ]);
+
+// --- Status filter, reasons, colours and unknown statuses ---
+
+function aprStatusFilter(string $html): array
+{
+    $start = strpos($html, 'aria-label="Status"');
+    $select = substr($html, $start, strpos($html, '</select>', $start) - $start);
+    preg_match_all('/<option value="([^"]*)"\s*(selected)?\s*>([^<]*)<\/option>/', $select, $matches, PREG_SET_ORDER);
+
+    return array_map(fn (array $m) => [$m[1], $m[2] === 'selected', $m[3]], $matches);
+}
+
+test('the admin status filter offers every status with its label in a fixed order and selects only the one asked for', function (?string $chosen) {
+    $admin = User::factory()->admin()->create();
+    $options = fn (?string $selected) => [
+        ['', false, 'All statuses'],
+        ['pending', $selected === 'pending', 'Pending approval'],
+        ['approved', $selected === 'approved', 'Approved'],
+        ['rejected', $selected === 'rejected', 'Rejected'],
+        ['need_revision', $selected === 'need_revision', 'Needs revision'],
+    ];
+
+    foreach ([[], ['type' => 'intrapreneur']] as $query) {
+        $html = $this->actingAs($admin)->get(route('businesses.admin', $query + ($chosen === null ? [] : ['status' => $chosen])))->assertOk()->getContent();
+
+        expect(aprStatusFilter($html))->toBe($options($chosen));
+    }
+})->with([
+    'nothing chosen' => [null],
+    'pending' => ['pending'],
+    'approved' => ['approved'],
+    'rejected' => ['rejected'],
+    'need revision' => ['need_revision'],
+    'unknown value' => ['archived'],
+]);
+
+test('moving an item to pending or approved needs no reason from the admin', function (string $status) {
+    $admin = User::factory()->admin()->create();
+    $owner = User::factory()->create();
+    $business = aprBusiness($owner, 'rejected');
+    $company = aprCompany($owner, 'rejected');
+
+    $this->actingAs($admin)->post(route('businesses.update-status', $business), ['status' => $status])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', 'Business status updated to '.ucfirst($status));
+    $this->actingAs($admin)->post(route('intrapreneurs.update-status', $company), ['status' => $status])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', 'Company status updated to '.ucfirst($status));
+
+    expect($business->fresh()->only(['approval_status', 'rejection_reason']))->toBe(['approval_status' => $status, 'rejection_reason' => null])
+        ->and($company->fresh()->only(['approval_status', 'rejection_reason']))->toBe(['approval_status' => $status, 'rejection_reason' => null]);
+})->with(['pending', 'approved']);
+
+test('the review notice writes its title and text in the colour of its state', function (string $status, string $textClass) {
+    $owner = User::factory()->create();
+    $business = aprBusiness($owner, $status, ['is_visible' => false]);
+
+    $html = $this->actingAs($owner)->get(route('businesses.show', $business))->assertOk()->getContent();
+    preg_match('/<div class="[^"]*rounded-lg border p-4[^"]*" role="status">(.*?)<\/div>/s', $html, $notice);
+    preg_match_all('/<p class="([^"]+)">/', $notice[1], $paragraphs);
+
+    $expected = [$textClass.' text-base font-semibold', $textClass.' mt-1 text-base'];
+    if (in_array($status, ['rejected', 'need_revision'])) {
+        $expected[] = $textClass.' mt-3 text-base';
+    }
+    expect($paragraphs[1])->toBe($expected);
+})->with([
+    'pending' => ['pending', 'text-amber-900'],
+    'need revision' => ['need_revision', 'text-amber-900'],
+    'rejected' => ['rejected', 'text-red-900'],
+    'approved but hidden' => ['approved', 'text-gray-900'],
+]);
+
+test('the review notice leaves out an old admin message once the item is pending or approved again', function (string $status) {
+    $owner = User::factory()->create();
+    $business = aprBusiness($owner, $status, ['is_visible' => false, 'rejection_reason' => 'Old note']);
+
+    $html = $this->actingAs($owner)->get(route('businesses.show', $business))->assertOk()->getContent();
+
+    expect(aprNotice($html)[1])->not->toContain('Old note')->not->toContain('Message from the admin team');
+})->with(['pending', 'approved']);
+
+test('a work profile with a status the site does not know reads as pending approval in its badge and as hidden in its notice', function () {
+    $owner = User::factory()->create();
+    $company = aprCompany($owner, 'archived');
+
+    expect(aprPills($this->actingAs($owner)->get(route('businesses.my'))->assertOk()->getContent()))->toBe([['badge-warning', 'bi-hourglass-split', 'Pending approval']])
+        ->and(aprNotice($this->actingAs($owner)->get('/business/'.$company->slug)->assertOk()->getContent()))
+        ->toBe(['border-line bg-white rounded-lg border p-4 mb-8', 'Hidden from visitors Only you and the admin team can see this work profile right now.']);
+});

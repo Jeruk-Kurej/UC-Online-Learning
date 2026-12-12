@@ -62,10 +62,9 @@
 
                 <x-ui.filter-select name="status" aria-label="Status" @change="updateList()">
                     <option value="">All statuses</option>
-                    <option value="pending" {{ ($status ?? '') === 'pending' ? 'selected' : '' }}>Pending approval</option>
-                    <option value="approved" {{ ($status ?? '') === 'approved' ? 'selected' : '' }}>Approved</option>
-                    <option value="rejected" {{ ($status ?? '') === 'rejected' ? 'selected' : '' }}>Rejected</option>
-                    <option value="need_revision" {{ ($status ?? '') === 'need_revision' ? 'selected' : '' }}>Needs revision</option>
+                    @foreach ($statusLabels as $value => $label)
+                        <option value="{{ $value }}" {{ ($status ?? '') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
                 </x-ui.filter-select>
 
                 <template x-if="viewType === 'entrepreneur'">
@@ -96,10 +95,9 @@
                     <div>
                         <label for="statusSelect" class="field-label">New status</label>
                         <select name="status" id="statusSelect" data-status-select class="field-input">
-                            <option value="pending">Pending approval</option>
-                            <option value="approved">Approved</option>
-                            <option value="need_revision">Needs revision</option>
-                            <option value="rejected">Rejected</option>
+                            @foreach ($statusDialogLabels as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
                         </select>
                     </div>
 
