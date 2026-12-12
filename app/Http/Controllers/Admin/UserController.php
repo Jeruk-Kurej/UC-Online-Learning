@@ -15,7 +15,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -242,33 +241,14 @@ class UserController extends Controller
         set_time_limit(300);
         ini_set('memory_limit', '512M');
 
-        try {
-            $file = $request->file('file');
-
-            if (! $file instanceof UploadedFile) {
-                throw new \RuntimeException('No valid file was uploaded.');
-            }
-
-            [$importId, $format] = $this->queueImport($file);
-
-            session(['active_user_import_id' => $importId]);
-
-            if ($request->wantsJson()) {
-                return $this->importQueuedJson($importId, $format, "Import started ({$format})! Format auto-detected.");
-            }
-
-            return back()
-                ->with('import_success', "Import started ({$format})! Format auto-detected. Please wait.");
-        } catch (\Exception $e) {
-            Log::error('User import exception: '.$e->getMessage());
-            if ($request->wantsJson()) {
-                return $this->importFailedJson($e);
-            }
-
-            return redirect()
+        return $this->startImport($request, 'active_user_import_id', 'User import exception',
+            queuedText: fn (string $format) => "Import started ({$format})! Format auto-detected.",
+            queuedRedirect: fn (string $importId, string $format) => back()
+                ->with('import_success', "Import started ({$format})! Format auto-detected. Please wait."),
+            failedRedirect: fn (\Exception $e) => redirect()
                 ->route('users.index')
-                ->with('error', 'Import failed: '.$e->getMessage());
-        }
+                ->with('error', 'Import failed: '.$e->getMessage()),
+        );
     }
 
     // --- Form helpers ---

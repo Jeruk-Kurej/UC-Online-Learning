@@ -37,8 +37,6 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
 
     protected $importType = null;
 
-    protected $errors = [];
-
     protected $successCount = 0;
 
     protected $skippedCount = 0;

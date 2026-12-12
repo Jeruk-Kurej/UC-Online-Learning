@@ -349,20 +349,19 @@ test('the import check takes the first filled session key in a fixed order', fun
     $this->actingAs(User::factory()->admin()->create())->withSession($session)->getJson(route('import.check'))
         ->assertOk()->assertExactJson(['importId' => $expected]);
 })->with([
-    'business before the rest' => [['active_import' => 'a', 'importId' => 'b', 'active_business_import_id' => 'c', 'active_user_import_id' => 'd'], 'a'],
-    'flashed import id next' => [['importId' => 'b', 'active_business_import_id' => 'c', 'active_user_import_id' => 'd'], 'b'],
-    'business import id next' => [['active_business_import_id' => 'c', 'active_user_import_id' => 'd'], 'c'],
+    'business before the rest' => [['active_import' => 'a', 'importId' => 'b', 'active_user_import_id' => 'd'], 'a'],
+    'flashed import id next' => [['importId' => 'b', 'active_user_import_id' => 'd'], 'b'],
     'user import last' => [['active_user_import_id' => 'd'], 'd'],
     'an empty value is skipped' => [['active_import' => '', 'active_user_import_id' => 'd'], 'd'],
 ]);
 
-test('clearing the active import forgets the four keys, keeps the rest and answers cleared', function () {
+test('clearing the active import forgets the three keys, keeps the rest and answers cleared', function () {
     $this->actingAs(User::factory()->admin()->create())
-        ->withSession(['active_import' => 'a', 'importId' => 'b', 'active_business_import_id' => 'c', 'active_user_import_id' => 'd', 'unrelated' => 'stays'])
+        ->withSession(['active_import' => 'a', 'importId' => 'b', 'active_user_import_id' => 'd', 'unrelated' => 'stays'])
         ->post(route('import.clear'))
         ->assertOk()
         ->assertExactJson(['status' => 'cleared'])
-        ->assertSessionMissing(['active_import', 'importId', 'active_business_import_id', 'active_user_import_id'])
+        ->assertSessionMissing(['active_import', 'importId', 'active_user_import_id'])
         ->assertSessionHas('unrelated', 'stays');
 });
 
