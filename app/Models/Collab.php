@@ -10,6 +10,12 @@ class Collab extends Model
 {
     use HasFactory;
 
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_ACCEPTED = 'accepted';
+
+    public const STATUS_REJECTED = 'rejected';
+
     protected $fillable = [
         'sender_id',
         'recipient_id',
@@ -24,6 +30,32 @@ class Collab extends Model
     public function recipient()
     {
         return $this->belongsTo(User::class, 'recipient_id');
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::STATUS_PENDING;
+    }
+
+    public function isAccepted(): bool
+    {
+        return $this->status === self::STATUS_ACCEPTED;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === self::STATUS_REJECTED;
+    }
+
+    public function scopeAccepted(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_ACCEPTED);
+    }
+
+    public function scopeInvolving(Builder $query, User $user): Builder
+    {
+        return $query->where(fn (Builder $pair) => $pair->where('sender_id', $user->id)
+            ->orWhere('recipient_id', $user->id));
     }
 
     /**

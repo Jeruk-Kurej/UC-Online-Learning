@@ -18,9 +18,9 @@
                 @endif
 
                 @if ($business->public_owner && Auth::user()->canCollabWith($business->public_owner))
-                    @if ($collabStatus === 'accepted')
+                    @if ($collabStatus === \App\Models\Collab::STATUS_ACCEPTED)
                         <span class="badge badge-success text-sm"><i class="bi bi-person-check" aria-hidden="true"></i> Connected with the owner</span>
-                    @elseif ($collabStatus === 'pending')
+                    @elseif ($collabStatus === \App\Models\Collab::STATUS_PENDING)
                         <span class="badge badge-warning text-sm"><i class="bi bi-clock-history" aria-hidden="true"></i> Collab request sent</span>
                     @else
                         <form action="{{ route('collabs.store', $business->public_owner) }}" method="POST">

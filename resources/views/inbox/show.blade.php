@@ -31,14 +31,14 @@
             <div class="whitespace-pre-line text-lg text-gray-800">{!! nl2br(e($message->body)) !!}</div>
 
             {{-- --- Collab request --- --}}
-            @if ($message->type === 'collab_invite')
+            @if ($message->isCollabInvite())
                 <section class="rounded-md border border-brand-200 bg-brand-50 p-5">
                     <h2 class="text-lg font-semibold text-brand-900">Collab request</h2>
                     <p class="mt-1 text-base text-gray-800">{{ $message->sender->name }} would like to connect with you.</p>
 
                     @if (!$collab)
                         <p class="mt-4 text-base text-gray-700">This request is no longer active.</p>
-                    @elseif ($collab->status === 'pending')
+                    @elseif ($collab->isPending())
                         <div class="mt-4 flex flex-wrap gap-3">
                             <form action="{{ route('collabs.accept', $collab) }}" method="POST">
                                 @csrf
@@ -50,7 +50,7 @@
                             </form>
                         </div>
                         <p class="mt-3 text-sm text-gray-600">If you accept, you and {{ $message->sender->name }} can see each other's WhatsApp, email and LinkedIn.</p>
-                    @elseif ($collab->status === 'accepted')
+                    @elseif ($collab->isAccepted())
                         <div class="mt-4 space-y-3">
                             <p class="text-base font-semibold text-green-800"><i class="bi bi-check-circle" aria-hidden="true"></i> You are connected with {{ $message->sender->name }}.</p>
                             <div class="flex flex-wrap gap-2">
@@ -62,7 +62,7 @@
                                 @endif
                             </div>
                         </div>
-                    @elseif ($collab->status === 'rejected')
+                    @elseif ($collab->isRejected())
                         <p class="mt-4 text-base font-semibold text-red-800">You declined this request.</p>
                     @endif
                 </section>

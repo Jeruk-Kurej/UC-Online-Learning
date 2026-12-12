@@ -392,3 +392,31 @@ test('accepting a request is what opens the contact details to the sender', func
     expect(Message::where('recipient_id', $w['alice']->id)->sole()->body)
         ->toBe('Col Bob accepted your collab request. You are now connected and can see each other\'s contact details.');
 });
+
+// --- Requests sent again ---
+
+test('an earlier invitation follows a resend in the same direction and only invitations show the request', function () {
+    $w = colWorld();
+    $send = route('collabs.store', $w['bob']);
+    $this->actingAs($w['alice'])->post($send)->assertSessionHas('success');
+
+    $collab = Collab::sole();
+    $first = Message::sole();
+    expect($first->body)->toBe('Col Alice would like to connect with you on UC Online Learning. Open the request to accept or decline it.');
+
+    $this->actingAs($w['bob'])->post(route('collabs.reject', $collab))->assertSessionHas('success');
+    expect(Message::count())->toBe(1);
+
+    $this->actingAs($w['alice'])->post($send)->assertSessionHas('success');
+    expect(Collab::sole()->id)->toBe($collab->id)
+        ->and(Message::where('type', 'collab_invite')->count())->toBe(2);
+
+    $this->actingAs($w['bob'])->get(route('inbox.show', $first))->assertOk()->assertSee('Accept request');
+    $this->post(route('collabs.accept', $collab))->assertSessionHas('success');
+    $this->get(route('inbox.show', $first))->assertOk()->assertSee('You are connected with Col Alice.');
+
+    $receipt = Message::where('type', 'collab_accepted')->sole();
+    expect($receipt->subject)->toBe('Collab request accepted');
+    $this->actingAs($w['alice'])->get(route('inbox.show', $receipt))->assertOk()
+        ->assertViewHas('collab', null)->assertDontSee('This request is no longer active.');
+});

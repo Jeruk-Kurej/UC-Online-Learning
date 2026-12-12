@@ -18,11 +18,7 @@ class InboxController extends Controller
 
         $sentCollabs = $user->sentCollabs()->with(['recipient'])->latest()->get();
 
-        $connections = Collab::where('status', 'accepted')
-            ->where(function ($q) use ($user) {
-                $q->where('sender_id', $user->id)
-                    ->orWhere('recipient_id', $user->id);
-            })
+        $connections = Collab::accepted()->involving($user)
             ->with([
                 'sender.businesses' => fn ($businesses) => $businesses->visible(),
                 'recipient.businesses' => fn ($businesses) => $businesses->visible(),
@@ -33,19 +29,15 @@ class InboxController extends Controller
         return view('inbox.index', compact('messages', 'sentCollabs', 'connections'));
     }
 
-    public function show(Request $request, Message $message)
+    public function show(Message $message)
     {
         $this->authorize('view', $message);
 
         $message->markAsRead();
 
-        $collab = $message->type === 'collab_invite'
-            ? Collab::where('sender_id', $message->sender_id)->where('recipient_id', $request->user()->id)->first()
-            : null;
-
         return view('inbox.show', [
             'message' => $message,
-            'collab' => $collab,
+            'collab' => $message->invitedCollab(),
             'senderBusiness' => $message->sender?->businesses()->visible()->first(),
         ]);
     }
