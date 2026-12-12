@@ -76,6 +76,6 @@ class CompanyAchievementController extends Controller
 
         $message = $found ? 'Achievement deleted successfully!' : 'This list changed in the meantime. Nothing was deleted; check the list and try again.';
 
-        return $this->reply($request, $message, $found, ['achievements' => $company->achievements_list ?? []], failureStatus: 200);
+        return $this->reply($request, $message, $found, ['achievements' => $company->achievements_list], failureStatus: 200);
     }
 }
