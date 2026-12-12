@@ -273,10 +273,6 @@ test('a profile opens by slug or by id and lists only approved, visible business
     $this->get('/nobody-here')->assertNotFound();
 });
 
-test('the google drive helper redirects to drive', function () {
-    $this->get('/google-drive-image/abc123')->assertRedirect('https://drive.google.com/uc?export=view&id=abc123');
-});
-
 // --- Profile form data ---
 
 test('activity files describe each stored document with a preview when one exists', function () {
@@ -294,7 +290,7 @@ test('activity files describe each stored document with a preview when one exist
         ->and(User::factory()->create(['activities_doc_url' => null])->activity_files)->toBe([]);
 });
 
-test('profile page data: gallery links, certificate previews, role label and photo checks', function () {
+test('profile page data: gallery links, certificate previews and photo checks', function () {
     $user = User::factory()->create([
         'role' => 'user',
         'activities_doc_url' => 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view;/storage/a.png',
@@ -309,7 +305,6 @@ test('profile page data: gallery links, certificate previews, role label and pho
             ['/files/d.PDF', true, false, false],
             ['https://example.com/e', false, true, false],
         ])
-        ->and($user->role_label)->toBe('User')
         ->and($user->has_profile_photo)->toBeFalse()
         ->and(User::factory()->create(['profile_photo_url' => 'https://example.com/p.png'])->has_profile_photo)->toBeTrue();
 });

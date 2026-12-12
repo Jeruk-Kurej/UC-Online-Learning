@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\GoogleDrive;
 
 /**
  * Public profile pages of students and alumni.
@@ -34,13 +33,5 @@ class UserProfileController extends Controller
             'user' => $user,
             ...$this->collabActionData($user, $user->id),
         ]);
-    }
-
-    /**
-     * Proxy public Google Drive image/file download to bypass browser cookies and CORS issues.
-     */
-    public function proxyGoogleDriveImage($id)
-    {
-        return redirect(GoogleDrive::viewUrl($id));
     }
 }

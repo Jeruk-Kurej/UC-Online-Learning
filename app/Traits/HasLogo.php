@@ -17,9 +17,4 @@ trait HasLogo
     {
         return $this->isRealImage($this->logo_url);
     }
-
-    public function getLogoThumbUrlAttribute(): ?string
-    {
-        return storage_image_url($this->logo_url, 'logo_thumb');
-    }
 }

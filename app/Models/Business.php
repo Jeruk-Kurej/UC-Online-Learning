@@ -224,11 +224,6 @@ class Business extends Model
         return $this->website ? preg_replace('#^https?://#', '', $this->website) : null;
     }
 
-    public function isEntrepreneur(): bool
-    {
-        return strtolower($this->type ?? '') === 'entrepreneur';
-    }
-
     public function whatsappLinkFor(Product $offering): ?string
     {
         $phone = $this->whatsapp ?: ($this->public_owner->whatsapp ?? null);

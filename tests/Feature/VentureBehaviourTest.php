@@ -424,7 +424,7 @@ test('the work profile page receives its person and whether the viewer manages i
     $this->actingAs($w['admin'])->get('/business/'.$company->slug)->assertViewHas('canManage', true);
 });
 
-test('the business page hands the manage flag and the revenue only to its owner, a co-owner and an admin', function () {
+test('the business page hands the manage flag and shows the revenue only to its owner, a co-owner and an admin', function () {
     $w = venWorld();
     $business = Business::factory()->for($w['owner'])->approved()->create(['name' => 'Revenue Venture', 'revenue_range' => 'Rp 10 to 50 million a month']);
     $coOwner = User::factory()->create(['name' => 'Partner Person']);
@@ -432,16 +432,16 @@ test('the business page hands the manage flag and the revenue only to its owner,
 
     $seen = [];
     foreach (['guest' => null, 'stranger' => $w['stranger'], 'coOwner' => $coOwner, 'owner' => $w['owner'], 'admin' => $w['admin']] as $viewer => $user) {
-        $response = ($user ? $this->actingAs($user) : $this)->get(route('businesses.show', $business))->assertOk();
-        $seen[$viewer] = [$response->viewData('canManageBusiness'), $response->viewData('showRevenue'), str_contains($response->getContent(), 'Rp 10 to 50 million a month')];
+        $response = ($user ? $this->actingAs($user) : $this)->get(route('businesses.show', $business))->assertOk()->assertViewMissing('showRevenue');
+        $seen[$viewer] = [$response->viewData('canManageBusiness'), str_contains($response->getContent(), 'Rp 10 to 50 million a month')];
     }
 
     expect($seen)->toBe([
-        'guest' => [false, false, false],
-        'stranger' => [false, false, false],
-        'coOwner' => [true, true, true],
-        'owner' => [true, true, true],
-        'admin' => [true, true, true],
+        'guest' => [false, false],
+        'stranger' => [false, false],
+        'coOwner' => [true, true],
+        'owner' => [true, true],
+        'admin' => [true, true],
     ]);
 });
 

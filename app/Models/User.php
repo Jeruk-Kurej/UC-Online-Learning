@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\CleanText;
+use App\Support\Initials;
 use App\Support\UserFiles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -62,9 +63,6 @@ use Illuminate\Support\Carbon;
  * @property-read array                      $activity_files
  * @property-read string                     $initials
  * @property-read bool                       $has_profile_photo
- * @property-read string|null                $profile_photo_thumb_url
- * @property-read string|null                $profile_photo_mini_url
- * @property-read string                     $role_label
  * @property-read string                     $directory_view
  * @property-read array                      $activity_gallery_urls
  * @property-read array                      $certification_files
@@ -169,7 +167,7 @@ class User extends Authenticatable
 
     public function getProfilePhotoUrlAttribute($value)
     {
-        return $this->resolveImage($value, 'profile');
+        return $this->resolveImage($value);
     }
 
     public function getActivitiesDocUrlAttribute($value): array
@@ -194,22 +192,12 @@ class User extends Authenticatable
 
     public function getInitialsAttribute(): string
     {
-        return strtoupper(substr($this->name, 0, 1)).strtoupper(substr(explode(' ', $this->name)[1] ?? '', 0, 1));
+        return Initials::pair($this->name);
     }
 
     public function getHasProfilePhotoAttribute(): bool
     {
         return $this->isRealImage($this->profile_photo_url);
-    }
-
-    public function getProfilePhotoThumbUrlAttribute(): ?string
-    {
-        return storage_image_url($this->profile_photo_url, ['width' => 300, 'height' => 300, 'crop' => 'thumb', 'quality' => 'auto', 'fetch_format' => 'auto']);
-    }
-
-    public function getProfilePhotoMiniUrlAttribute(): ?string
-    {
-        return storage_image_url($this->profile_photo_url, ['width' => 150, 'height' => 150, 'crop' => 'thumb']);
     }
 
     /**
@@ -227,16 +215,6 @@ class User extends Authenticatable
         }
 
         return str_starts_with($this->linkedin, 'http') ? $this->linkedin : 'https://linkedin.com/in/'.$this->linkedin;
-    }
-
-    public function getRoleLabelAttribute(): string
-    {
-        return match ($this->role ?? '') {
-            self::ROLE_ADMIN => 'Administrator',
-            'alumni' => 'UCO Alumni',
-            'student' => 'UCO Student',
-            default => ucfirst($this->role ?? 'Member'),
-        };
     }
 
     public function getDirectoryViewAttribute(): string

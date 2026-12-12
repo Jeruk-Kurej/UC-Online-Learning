@@ -39,7 +39,7 @@
                 </x-forms.field>
             </x-forms.section>
 
-            @if (!$company && auth()->user()->isAdmin())
+            @if (!$company && $isAdmin)
                 <x-forms.section title="Owner">
                     <x-forms.field name="user_id" label="Student" required class="md:col-span-2">
                         <select name="user_id" id="user_id" data-tom-select="Choose the student" required class="block w-full">

@@ -1,7 +1,7 @@
 <x-app-layout wide>
     @section('title', 'Manage businesses')
 
-    <div data-business-admin @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" data-view-type="{{ $viewType ?? 'entrepreneur' }}" x-data="businessAdminList" x-init="viewType = $el.dataset.viewType || 'entrepreneur'" @ajax-pagination.window="updateList($event.detail.url, true, true)">
+    <div data-business-admin @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" data-view-type="{{ $viewType }}" x-data="businessAdminList" x-init="viewType = $el.dataset.viewType || 'entrepreneur'" @ajax-pagination.window="updateList($event.detail.url, true, true)">
         <x-ui.page-header title="Manage businesses" subtitle="Review what students and alumni submit before it appears in the directory.">
             <x-slot:actions>
                 <button type="button" @click="showImportModal = true" class="btn btn-secondary">
@@ -63,15 +63,15 @@
                 <x-ui.filter-select name="status" aria-label="Status" @change="updateList()">
                     <option value="">All statuses</option>
                     @foreach ($statusLabels as $value => $label)
-                        <option value="{{ $value }}" {{ ($status ?? '') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                        <option value="{{ $value }}" {{ $status === $value ? 'selected' : '' }}>{{ $label }}</option>
                     @endforeach
                 </x-ui.filter-select>
 
                 <template x-if="viewType === 'entrepreneur'">
                     <x-ui.filter-select name="featured" aria-label="Featured" @change="updateList()">
                         <option value="">Featured or not</option>
-                        <option value="yes" {{ ($featured ?? '') === 'yes' ? 'selected' : '' }}>Featured</option>
-                        <option value="no" {{ ($featured ?? '') === 'no' ? 'selected' : '' }}>Not featured</option>
+                        <option value="yes" {{ $featured === 'yes' ? 'selected' : '' }}>Featured</option>
+                        <option value="no" {{ $featured === 'no' ? 'selected' : '' }}>Not featured</option>
                     </x-ui.filter-select>
                 </template>
             </div>
@@ -114,9 +114,7 @@
             </div>
         </div>
 
-        @if (auth()->user()?->isAdmin())
-            <x-admin.import-modal title="Import businesses" :action="route('businesses.import')" input-id="biz_csv_file" name-id="biz_file_name" />
-        @endif
+        <x-admin.import-modal title="Import businesses" :action="route('businesses.import')" input-id="biz_csv_file" name-id="biz_file_name" />
 
         @include('partials.import-progress')
     </div>

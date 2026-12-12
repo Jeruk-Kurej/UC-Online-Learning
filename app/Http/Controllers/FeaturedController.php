@@ -89,9 +89,7 @@ class FeaturedController extends Controller
             ->whereNotNull('profile_photo_url')
             ->where(function ($q) {
                 $q->where('ai_score', '>=', 80)
-                    ->orWhere(function ($q2) {
-                        $q2->whereNull('ai_score')->where('is_visible', true);
-                    });
+                    ->orWhereNull('ai_score');
             })
             ->newestFirst()
             ->get();

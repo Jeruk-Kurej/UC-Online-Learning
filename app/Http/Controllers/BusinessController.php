@@ -36,7 +36,6 @@ class BusinessController extends Controller
             'canManageBusiness' => $canManage,
             'showReviewNotice' => $showReviewNotice,
             ...$this->collabActionData($business->public_owner, $business->user_id),
-            'showRevenue' => $canManage,
             'offersProducts' => in_array($business->offering_mode, ['product', 'both']),
             'offersServices' => in_array($business->offering_mode, ['service', 'both']),
             'products' => $business->products->where('type', 'product'),
@@ -57,9 +56,9 @@ class BusinessController extends Controller
     {
         $data = $request->businessData();
 
-        // --- Only admins may change visibility, featured status or the primary owner ---
+        // --- Only admins may change featured status or the primary owner ---
         if (! $this->currentUserIsAdmin()) {
-            unset($data['is_visible'], $data['is_featured'], $data['user_id']);
+            unset($data['is_featured'], $data['user_id']);
         }
 
         if ($this->currentUserIsAdmin() && $request->has('is_featured')) {
@@ -129,6 +128,7 @@ class BusinessController extends Controller
         return view('businesses.form', [
             'business' => $business,
             'categories' => Category::all(),
+            'isAdmin' => $this->currentUserIsAdmin(),
             'users' => $this->ventureOwners(),
             ...$this->regionFormData($business?->province, $business?->city),
             'memberIds' => $business?->members->modelKeys() ?? [],
