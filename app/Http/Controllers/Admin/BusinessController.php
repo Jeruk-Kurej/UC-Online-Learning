@@ -28,9 +28,7 @@ class BusinessController extends Controller
         $businesses = $this->filteredList($request, $viewType)->newestFirst()->paginate(10)->withQueryString();
 
         if ($request->ajax()) {
-            return response()
-                ->view('businesses.admin.partials.list', compact('businesses', 'viewType'))
-                ->header('Vary', 'X-Requested-With');
+            return $this->listPartial('businesses.admin.partials.list', compact('businesses', 'viewType'));
         }
 
         return view('businesses.admin.index', [
@@ -57,7 +55,7 @@ class BusinessController extends Controller
     public function toggleFeatured(Request $request, Business $business): RedirectResponse|JsonResponse
     {
         if ($business->approval_status !== Business::APPROVAL_APPROVED) {
-            return $this->reply($request, 'Only approved businesses can be featured.', false);
+            return $this->reply($request, 'Only approved businesses can be featured.', false, errorField: 'approval');
         }
 
         $business->is_featured = ! $business->is_featured;
@@ -65,7 +63,7 @@ class BusinessController extends Controller
 
         return $this->reply($request, $business->is_featured
             ? "\"{$business->name}\" is now featured."
-            : "\"{$business->name}\" removed from featured.", extra: ['is_featured' => $business->is_featured]);
+            : "\"{$business->name}\" removed from featured.", data: ['is_featured' => $business->is_featured]);
     }
 
     public function import(Request $request): RedirectResponse|JsonResponse
@@ -150,17 +148,5 @@ class BusinessController extends Controller
         $item->applyApprovalStatus($status, $request->input('rejection_reason'));
 
         return back()->with('success', $noun.' status updated to '.ucfirst(str_replace('_', ' ', (string) $status)));
-    }
-
-    /**
-     * JSON for the list's fetch calls, a redirect with a flash message otherwise.
-     */
-    private function reply(Request $request, string $message, bool $success = true, array $extra = []): RedirectResponse|JsonResponse
-    {
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse(['success' => $success, 'message' => $message] + $extra, $success ? 200 : 422);
-        }
-
-        return $success ? back()->with('success', $message) : back()->withErrors(['approval' => $message]);
     }
 }
