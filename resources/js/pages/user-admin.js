@@ -18,7 +18,7 @@ const STAT_COUNTERS = {
 
 function userAdminList() {
     return {
-        ...ajaxList({ container: 'users-list-container' }),
+        ...ajaxList({ scrollOnPage: false }),
         showImportModal: false,
 
         refreshStats() {

@@ -1,7 +1,7 @@
 <x-app-layout wide>
     @section('title', 'Manage users')
 
-    <div data-user-admin data-stats-url="{{ route('users.stats', [], false) }}" @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" x-data="userAdminList" @ajax-pagination.window="updateList($event.detail.url)">
+    <div data-user-admin data-stats-url="{{ route('users.stats', [], false) }}" @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" x-data="userAdminList">
         <x-ui.page-header title="Manage users" subtitle="Students and alumni with a profile on the site.">
             <x-slot:actions>
                 <button id="btn-open-import-modal" type="button" @click="showImportModal = true" class="btn btn-secondary">
@@ -40,7 +40,7 @@
         </p>
 
         {{-- --- Search and filters --- --}}
-        <form x-ref="filterForm" action="{{ route('users.index') }}" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()">
+        <x-ui.ajax-list id="users-list-container" :action="route('users.index')">
             <div class="flex flex-col gap-3 sm:flex-row">
                 <x-ui.search-field class="flex-1" value="{{ $filters['search'] }}" placeholder="Name, email or student number" />
                 <x-ui.filter-reset />
@@ -87,11 +87,11 @@
                     @endforeach
                 </x-ui.filter-select>
             </div>
-        </form>
 
-        <div id="users-list-container" :class="{ 'pointer-events-none opacity-50': isSubmitting }" aria-live="polite">
-            @include('users.partials.list')
-        </div>
+            <x-slot:results>
+                @include('users.partials.list')
+            </x-slot>
+        </x-ui.ajax-list>
 
         <x-admin.import-modal title="Import users" :action="route('users.import')" input-id="csv_file" name-id="file_name" />
 

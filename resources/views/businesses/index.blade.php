@@ -1,8 +1,8 @@
 <x-app-layout bleed>
     @section('title', 'Business Directory')
 
-    <div data-business-directory x-data="businessDirectory(@js($directoryState))" @ajax-pagination.window="updateList($event.detail.url, true, true)">
-        <form x-ref="filterForm" action="{{ route('businesses.index') }}" method="GET" @submit.prevent="updateList()">
+    <div data-business-directory x-data="businessDirectory(@js($directoryState))">
+        <x-ui.ajax-list id="businesses-list-container" :action="route('businesses.index')" directory>
             <input type="hidden" name="view" :value="viewType">
 
             {{-- --- Title band on the campus photo: the title, the switch between the two lists, then the search and the filters together --- --}}
@@ -47,13 +47,10 @@
                     </div>
                 </div>
             </x-ui.photo-band>
-        </form>
 
-        <div class="page">
-            {{-- --- Results --- --}}
-            <div id="businesses-list-container" class="min-h-[24rem] transition-opacity" :class="{ 'pointer-events-none opacity-60': isLoading }" aria-live="polite">
+            <x-slot:results>
                 @include('businesses.partials.list')
-            </div>
-        </div>
+            </x-slot>
+        </x-ui.ajax-list>
     </div>
 </x-app-layout>

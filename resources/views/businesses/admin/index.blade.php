@@ -1,7 +1,7 @@
 <x-app-layout wide>
     @section('title', 'Manage businesses')
 
-    <div data-business-admin @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" data-view-type="{{ $viewType }}" x-data="businessAdminList" x-init="viewType = $el.dataset.viewType || 'entrepreneur'" @ajax-pagination.window="updateList($event.detail.url, true, true)">
+    <div data-business-admin @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" data-view-type="{{ $viewType }}" x-data="businessAdminList" x-init="viewType = $el.dataset.viewType || 'entrepreneur'">
         <x-ui.page-header title="Manage businesses" subtitle="Review what students and alumni submit before it appears in the directory.">
             <x-slot:actions>
                 <button type="button" @click="showImportModal = true" class="btn btn-secondary">
@@ -46,7 +46,7 @@
         <p class="mb-8 text-base text-gray-700" x-show="viewType === 'entrepreneur'">Featured on the home page: <span class="featured-count font-semibold">{{ $featuredBusinessesCount }}</span></p>
 
         {{-- --- Search and filters --- --}}
-        <form x-ref="filterForm" action="{{ route('businesses.admin') }}" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()">
+        <x-ui.ajax-list id="businesses-admin-list-container" :action="route('businesses.admin')">
             <input type="hidden" name="type" :value="viewType">
 
             <div class="flex flex-col gap-3 sm:flex-row">
@@ -75,11 +75,11 @@
                     </x-ui.filter-select>
                 </template>
             </div>
-        </form>
 
-        <div id="businesses-admin-list-container" :class="{ 'pointer-events-none opacity-50': isSubmitting }" aria-live="polite">
-            @include('businesses.admin.partials.list')
-        </div>
+            <x-slot:results>
+                @include('businesses.admin.partials.list')
+            </x-slot>
+        </x-ui.ajax-list>
 
         {{-- --- Status dialog --- --}}
         <div id="statusModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-title">
