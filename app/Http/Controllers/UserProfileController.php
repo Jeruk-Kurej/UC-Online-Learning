@@ -10,6 +10,8 @@ use App\Support\GoogleDrive;
  */
 class UserProfileController extends Controller
 {
+    use Concerns\PreparesCollabAction;
+
     public function show($user)
     {
         if (! $user instanceof User) {
@@ -30,7 +32,7 @@ class UserProfileController extends Controller
 
         return view('users.show', [
             'user' => $user,
-            'collabStatus' => auth()->check() && auth()->id() !== $user->id ? auth()->user()->collabStatusWith($user) : null,
+            ...$this->collabActionData($user, $user->id),
         ]);
     }
 
