@@ -95,6 +95,7 @@ class CompanyController extends Controller
         return view('work-profiles.form', [
             'company' => $company,
             'categories' => Category::all(),
+            'isAdmin' => $this->currentUserIsAdmin(),
             ...$this->regionFormData($company?->province, $company?->city),
             'companyScales' => Company::SCALES,
             'owners' => $company ? collect() : $this->ventureOwners(),

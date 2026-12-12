@@ -82,7 +82,7 @@
                 <x-forms.input name="revenue_range" label="Revenue" :value="$business?->revenue_range" placeholder="For example Rp 10 to 50 million a month" wrapper-class="md:col-span-2" />
             </x-forms.section>
 
-            @if (auth()->check() && auth()->user()->isAdmin())
+            @if ($isAdmin)
                 <x-forms.section title="Owners">
                     <x-forms.field name="user_id" label="Main owner" required>
                         <select name="user_id" id="user_id" data-tom-select="Choose the main owner" required class="block w-full">

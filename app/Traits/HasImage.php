@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Support\GoogleDrive;
+use App\Support\Initials;
 use CloudinaryLabs\CloudinaryLaravel\Facades\Cloudinary;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -83,7 +84,7 @@ trait HasImage
 
     protected function placeholderImage(): string
     {
-        $initial = e(mb_strtoupper(mb_substr(trim((string) $this->name), 0, 1)) ?: 'U');
+        $initial = e(Initials::first($this->name, 'U'));
 
         return 'data:image/svg+xml,'.rawurlencode(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" '.self::PLACEHOLDER_MARK.'>'
@@ -97,7 +98,7 @@ trait HasImage
      * Resolve image URL handling Google Drive, Local Storage, and External URLs.
      * Falls back to the placeholder when there is no usable image (an old UI-Avatars address counts as none).
      */
-    protected function resolveImage(?string $path, string $type = 'business'): string
+    protected function resolveImage(?string $path): string
     {
         $fallback = $this->placeholderImage();
 

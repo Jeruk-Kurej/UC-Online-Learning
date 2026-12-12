@@ -50,10 +50,6 @@
         </form>
 
         <div class="page">
-            @if (auth()->user()?->isAdmin() && $errors->has('featured'))
-                <p class="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-base text-red-800">{{ $errors->first('featured') }}</p>
-            @endif
-
             {{-- --- Results --- --}}
             <div id="businesses-list-container" class="min-h-[24rem] transition-opacity" :class="{ 'pointer-events-none opacity-60': isLoading }" aria-live="polite">
                 @include('businesses.partials.list')

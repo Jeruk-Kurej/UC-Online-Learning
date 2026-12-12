@@ -34,7 +34,7 @@ class Product extends Model
 
     public function getPhotoUrlAttribute($value)
     {
-        return $this->resolveImage($value, 'product');
+        return $this->resolveImage($value);
     }
 
     public function getHasPhotoAttribute(): bool

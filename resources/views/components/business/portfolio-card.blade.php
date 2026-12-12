@@ -3,7 +3,7 @@
 
 <article class="card flex h-full flex-col gap-4">
     <div class="flex items-start gap-4">
-        <x-ui.thumb :src="$item->logo_thumb_url" :name="$item->name" size="h-16 w-16" class="text-xl" />
+        <x-ui.thumb :src="$item->logo_url" :name="$item->name" size="h-16 w-16" class="text-xl" />
         <div class="min-w-0 flex-1">
             <h3 class="line-clamp-2 text-lg font-semibold leading-snug text-brand-900"><a href="{{ $href }}" class="hover:underline">{{ $item->name }}</a></h3>
             <p class="mt-0.5 text-sm text-gray-600">{{ $item->category?->name ?? $categoryFallback }}</p>

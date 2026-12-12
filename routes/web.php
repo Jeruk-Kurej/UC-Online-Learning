@@ -30,12 +30,11 @@ Route::middleware(['throttle:showcase'])->group(function () {
     Route::get('/', [FeaturedController::class, 'index'])->name('home');
     Route::get('/about', AboutController::class)->name('about');
     Route::get('/business', [VentureDirectoryController::class, 'index'])->name('businesses.index');
-    Route::get('/google-drive-image/{id}', [UserProfileController::class, 'proxyGoogleDriveImage'])->name('google-drive-image');
 });
 
 // --- Member routes ---
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth'])->group(function () {
     // --- Profile and account ---
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -73,7 +72,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 // --- Admin routes ---
 
-Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+Route::middleware(['auth', 'admin'])->group(function () {
     // --- Import progress (kept without /admin prefix; /check must stay above /{sessionId}) ---
     Route::get('/import-progress/check', [ImportController::class, 'checkActive'])->name('import.check');
     Route::get('/import-progress/{sessionId}', [ImportController::class, 'progress'])->name('import.progress');

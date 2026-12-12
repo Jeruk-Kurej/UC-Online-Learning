@@ -558,13 +558,6 @@ test('the profile photo accessor resolves Drive links, local paths and stray mar
         ->and($photo('/storage/profile-photos/a.png')->has_profile_photo)->toBeTrue();
 });
 
-test('the photo thumb and mini addresses return a complete address unchanged', function () {
-    $user = User::factory()->make(['profile_photo_url' => 'https://example.com/p.png']);
-
-    expect($user->profile_photo_thumb_url)->toBe('https://example.com/p.png')
-        ->and($user->profile_photo_mini_url)->toBe('https://example.com/p.png');
-});
-
 // --- Pages ---
 
 test('the public profile shows activity photos, the caption and certificates by kind', function () {

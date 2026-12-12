@@ -439,15 +439,3 @@ test('the forms mark their searchable selects with data-tom-select and the place
         ['user_id', 'Choose the student', false],
     ]);
 });
-
-// --- Leftovers kept as they are ---
-
-test('the directory still shows a featured validation error to admins in its own box and only to admins', function () {
-    $errors = lstErrors(['featured' => ['Too many featured.']]);
-    $box = '<p class="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-base text-red-800">Too many featured.</p>';
-
-    expect($this->actingAs(User::factory()->admin()->create())->withSession(['errors' => $errors])->get(route('businesses.index'))->getContent())->toContain($box);
-
-    expect($this->actingAs(User::factory()->create())->withSession(['errors' => $errors])->get(route('businesses.index'))->getContent())->not->toContain($box)
-        ->toContain('<li>Too many featured.</li>');
-});

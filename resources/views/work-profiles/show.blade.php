@@ -12,14 +12,12 @@
         </x-slot:badges>
 
         <x-slot:actions>
-            @auth
-                @if ($canManage)
-                    <a href="{{ route('intrapreneurs.edit', $company) }}" class="btn btn-secondary">
-                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                        Edit work profile
-                    </a>
-                @endif
-            @endauth
+            @if ($canManage)
+                <a href="{{ route('intrapreneurs.edit', $company) }}" class="btn btn-secondary">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    Edit work profile
+                </a>
+            @endif
         </x-slot:actions>
     </x-business.profile-heading>
 
