@@ -80,6 +80,16 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable, \App\Traits\HasImage, \App\Traits\HasSlug, \App\Traits\HasInitial, \App\Traits\HasWhatsAppLink, \App\Traits\OrdersNewestFirst;
 
+    // --- Account roles and career focus values ---
+
+    public const ROLE_USER = 'user';
+
+    public const ROLE_ADMIN = 'admin';
+
+    public const CAREER_ENTREPRENEUR = 'entrepreneur';
+
+    public const CAREER_INTRAPRENEUR = 'intrapreneur';
+
     protected $fillable = [
         // --- System ---
         'email',
@@ -247,7 +257,7 @@ class User extends Authenticatable
     public function getRoleLabelAttribute(): string
     {
         return match ($this->role ?? '') {
-            'admin' => 'Administrator',
+            self::ROLE_ADMIN => 'Administrator',
             'alumni' => 'UCO Alumni',
             'student' => 'UCO Student',
             default => ucfirst($this->role ?? 'Member'),
@@ -257,10 +267,10 @@ class User extends Authenticatable
     public function getDirectoryViewAttribute(): string
     {
         return match (true) {
-            $this->isIntrapreneur() => 'intrapreneur',
-            $this->isEntrepreneur() => 'entrepreneur',
-            $this->companies->isNotEmpty() => 'intrapreneur',
-            default => 'entrepreneur',
+            $this->isIntrapreneur() => self::CAREER_INTRAPRENEUR,
+            $this->isEntrepreneur() => self::CAREER_ENTREPRENEUR,
+            $this->companies->isNotEmpty() => self::CAREER_INTRAPRENEUR,
+            default => self::CAREER_ENTREPRENEUR,
         };
     }
 
@@ -401,17 +411,22 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isPublic(): bool
+    {
+        return $this->is_visible && ! $this->isAdmin();
     }
 
     public function isEntrepreneur(): bool
     {
-        return strtolower($this->current_status ?? '') === 'entrepreneur';
+        return strtolower($this->current_status ?? '') === self::CAREER_ENTREPRENEUR;
     }
 
     public function isIntrapreneur(): bool
     {
-        return strtolower($this->current_status ?? '') === 'intrapreneur';
+        return strtolower($this->current_status ?? '') === self::CAREER_INTRAPRENEUR;
     }
 
     public function getFullTitledNameAttribute(): string
@@ -426,14 +441,41 @@ class User extends Authenticatable
 
     // --- Scopes ---
 
-    public function scopeNonAdmins($query)
+    public function scopeAdmins(Builder $query): Builder
     {
-        return $query->where('role', '!=', 'admin');
+        return $query->where('role', self::ROLE_ADMIN);
     }
 
-    public function scopeWithTestimony($query)
+    public function scopeNonAdmins(Builder $query): Builder
     {
-        return $query->whereNotNull('testimony')->where('testimony', '!=', '');
+        return $query->where('role', '!=', self::ROLE_ADMIN);
+    }
+
+    public function scopePublic(Builder $query): Builder
+    {
+        return $query->where('is_visible', true)->nonAdmins();
+    }
+
+    public function scopeCareer(Builder $query, string ...$statuses): Builder
+    {
+        $normalised = array_map(fn (string $status) => strtolower($status), $statuses);
+        if ($normalised === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return count($normalised) === 1
+            ? $query->whereRaw('LOWER(current_status) = ?', $normalised)
+            : $query->whereRaw('LOWER(current_status) IN ('.implode(', ', array_fill(0, count($normalised), '?')).')', $normalised);
+    }
+
+    public function scopeFilledColumn(Builder $query, string $column): Builder
+    {
+        return $query->whereNotNull($column)->where($column, '!=', '');
+    }
+
+    public function scopeWithTestimony(Builder $query): Builder
+    {
+        return $query->filledColumn('testimony');
     }
 
     /**

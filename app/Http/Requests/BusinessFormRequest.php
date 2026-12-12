@@ -119,7 +119,7 @@ abstract class BusinessFormRequest extends FormRequest
             ->values()
             ->all();
 
-        if (! empty($selectedOwnerIds) && User::whereIn('id', $selectedOwnerIds)->where('role', 'admin')->exists()) {
+        if (! empty($selectedOwnerIds) && User::whereIn('id', $selectedOwnerIds)->admins()->exists()) {
             $validator->errors()->add('owner_ids', 'An admin account cannot own or run a business. Choose a student.');
         }
 

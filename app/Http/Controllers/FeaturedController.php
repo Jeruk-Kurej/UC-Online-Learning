@@ -32,8 +32,8 @@ class FeaturedController extends Controller
             ])
             ->newestFirst()
             ->get();
-        $entrepreneurs = $students->filter(fn (User $student) => $this->hasStatus($student, 'entrepreneur'))->values();
-        $intrapreneurs = $students->filter(fn (User $student) => $this->hasStatus($student, 'intrapreneur'))->values();
+        $entrepreneurs = $students->filter(fn (User $student) => $this->hasStatus($student, User::CAREER_ENTREPRENEUR))->values();
+        $intrapreneurs = $students->filter(fn (User $student) => $this->hasStatus($student, User::CAREER_INTRAPRENEUR))->values();
 
         Category::attachTo($ventures->concat($entrepreneurs->pluck('businesses')->flatten())->concat($intrapreneurs->pluck('companies')->flatten()));
 
@@ -63,12 +63,10 @@ class FeaturedController extends Controller
      */
     private function featuredStudents(): Builder
     {
-        return User::query()
-            ->where('is_visible', true)
+        return User::public()
             ->where('is_featured', true)
-            ->nonAdmins()
             ->whereNotNull('profile_photo_url')
-            ->whereRaw('LOWER(current_status) IN (?, ?)', ['entrepreneur', 'intrapreneur']);
+            ->career(User::CAREER_ENTREPRENEUR, User::CAREER_INTRAPRENEUR);
     }
 
     /**

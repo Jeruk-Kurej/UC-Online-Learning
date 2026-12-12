@@ -18,7 +18,7 @@ class UserProfileController extends Controller
 
         // --- A hidden person, or an admin account, has no public profile; the person and admins still open it ---
         $viewer = auth()->user();
-        abort_unless(($user->is_visible && ! $user->isAdmin()) || $viewer?->is($user) || $viewer?->isAdmin(), 404);
+        abort_unless($user->isPublic() || $viewer?->is($user) || $viewer?->isAdmin(), 404);
 
         // --- The lists show what the public may open: approved and visible ventures only ---
         $user->load([

@@ -220,21 +220,14 @@ test('the create forms select nothing and list no city even when the student alr
     }
 });
 
-test('the admin user forms receive the provinces sorted by name with only id and name', function () {
+test('the admin user forms do not load provinces', function () {
     $w = regWorld();
-    withSqliteRegexp();
 
+    DB::enableQueryLog();
     foreach ([route('users.create'), route('users.edit', $w['owner'])] as $url) {
-        $response = $this->actingAs($w['admin'])->get($url)->assertOk();
-
-        expect($response->viewData('provinces')->toArray())->toBe([
-            ['id' => 51, 'name' => 'BALI'],
-            ['id' => 99, 'name' => 'EMPTY PROVINCE'],
-            ['id' => 35, 'name' => 'JAWA TIMUR'],
-            ['id' => 53, 'name' => 'NUSA TENGGARA-TIMUR'],
-            ['id' => 74, 'name' => 'SULAWESI TENGGARA'],
-        ]);
+        $this->actingAs($w['admin'])->get($url)->assertOk()->assertViewMissing('provinces')->assertDontSee('BALI');
     }
+    expect(collect(DB::getQueryLog())->pluck('query')->implode(' '))->not->toContain('provinces');
 });
 
 // --- Edit forms: selected province and city ---

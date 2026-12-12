@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Users\SetUserVisibility;
 use App\Models\Business;
 use App\Models\Company;
 use App\Models\User;
@@ -401,12 +402,12 @@ test('edit offers only businesses owned by someone else; create offers every bus
     $others = Business::factory()->for(usrPerson('Other'))->create();
 
     $this->actingAs($admin)->get(route('users.edit', $target))->assertOk()
-        ->assertViewHas('availableBusinesses', fn ($list) => $list->pluck('id')->all() === [$others->id])
-        ->assertViewHas('ownedBusinessIds', [$own->id]);
+        ->assertViewHas('availableBusinesses', fn ($list) => $list->pluck('id')->all() === [$others->id] && ! $list->first()->relationLoaded('category'))
+        ->assertViewMissing('ownedBusinessIds')->assertViewMissing('provinces');
 
     $this->actingAs($admin)->get(route('users.create'))->assertOk()
-        ->assertViewHas('availableBusinesses', fn ($list) => $list->pluck('id')->sort()->values()->all() === [$own->id, $others->id])
-        ->assertViewHas('ownedBusinessIds', [])
+        ->assertViewHas('availableBusinesses', fn ($list) => $list->pluck('id')->sort()->values()->all() === [$own->id, $others->id] && ! $list->first()->relationLoaded('category'))
+        ->assertViewMissing('ownedBusinessIds')->assertViewMissing('provinces')
         ->assertViewHas('userToEdit', null);
 });
 
@@ -584,4 +585,137 @@ test('the profile form ignores account fields and turns contact sharing off when
     ])
         ->and($user->getRawOriginal('testimony'))->toBe('Kept testimony')
         ->and($user->password)->toBe($hash);
+});
+
+// --- Action and scopes ---
+
+test('SetUserVisibility updates the user, un-features when hiding and cascades to ventures', function () {
+    $person = usrPerson('Action Person', ['is_featured' => true]);
+    $business = Business::factory()->for($person)->create(['is_visible' => false]);
+    $company = Company::factory()->for($person)->approved()->create();
+    $action = new SetUserVisibility;
+
+    $action($person, false);
+    expect([$person->fresh()->is_visible, $person->fresh()->is_featured])->toBe([false, false])
+        ->and($company->fresh()->is_visible)->toBeFalse()
+        ->and($business->fresh()->is_visible)->toBeFalse();
+
+    $action($person, true);
+    expect([$person->fresh()->is_visible, $person->fresh()->is_featured])->toBe([true, false])
+        ->and($company->fresh()->is_visible)->toBeTrue()
+        ->and($business->fresh()->is_visible)->toBeTrue();
+});
+
+test('User scopes select admins, public people, career focus and filled columns', function () {
+    usrAdmin();
+    usrPerson('Visible Founder', ['current_status' => 'ENTREPRENEUR', 'major' => 'Bisnis']);
+    usrPerson('Hidden Founder', ['is_visible' => false, 'current_status' => 'Entrepreneur', 'major' => '']);
+    usrPerson('Visible Employee', ['current_status' => 'Intrapreneur', 'major' => null]);
+
+    expect(User::admins()->pluck('name')->all())->toBe(['Zed Admin'])
+        ->and(User::public()->orderBy('name')->pluck('name')->all())->toBe(['Visible Employee', 'Visible Founder'])
+        ->and(User::nonAdmins()->career(User::CAREER_ENTREPRENEUR)->orderBy('name')->pluck('name')->all())->toBe(['Hidden Founder', 'Visible Founder'])
+        ->and(User::public()->career(User::CAREER_ENTREPRENEUR, User::CAREER_INTRAPRENEUR)->orderBy('name')->pluck('name')->all())->toBe(['Visible Employee', 'Visible Founder'])
+        ->and(User::career()->count())->toBe(0)
+        ->and(User::filledColumn('major')->orderBy('major')->pluck('major')->all())->toBe(['Admin Major', 'Bisnis'])
+        ->and(User::where('name', 'Visible Founder')->firstOrFail()->isPublic())->toBeTrue()
+        ->and(User::where('name', 'Hidden Founder')->firstOrFail()->isPublic())->toBeFalse()
+        ->and(User::where('name', 'Zed Admin')->firstOrFail()->isPublic())->toBeFalse();
+});
+
+test('the admin student status filter also accepts inactive and cuti', function () {
+    $admin = usrAdmin();
+    usrPerson('Inactive One', ['student_status' => 'inactive']);
+    usrPerson('Leave One', ['student_status' => 'cuti']);
+    usrPerson('Active One', ['student_status' => 'active']);
+
+    $names = fn (string $query) => usrNames($this->actingAs($admin)->get(route('users.index').$query));
+
+    expect($names('?student_status=inactive'))->toBe(['Inactive One'])
+        ->and($names('?student_status=cuti'))->toBe(['Leave One']);
+});
+
+test('the admin user forms keep picked businesses selected after a failed save', function () {
+    $admin = usrAdmin();
+    $target = usrPerson('Target');
+    $picked = Business::factory()->for(usrPerson('Other'))->create();
+    $unpicked = Business::factory()->for(usrPerson('Third'))->create();
+
+    $this->actingAs($admin)->from(route('users.create'))->post(route('users.store'), ['owned_businesses' => [$picked->id]]);
+    $createHtml = $this->actingAs($admin)->get(route('users.create'))->assertOk()->getContent();
+    expect($createHtml)->toMatch('#<option value="'.$picked->id.'"\s+selected>#')
+        ->not->toMatch('#<option value="'.$unpicked->id.'"\s+selected>#');
+
+    $this->actingAs($admin)->from(route('users.edit', $target))->put(route('users.update', $target), ['owned_businesses' => [$picked->id]]);
+    $editHtml = $this->actingAs($admin)->get(route('users.edit', $target))->assertOk()->getContent();
+    expect($editHtml)->toMatch('#<option value="'.$picked->id.'"\s+selected>#')
+        ->not->toMatch('#<option value="'.$unpicked->id.'"\s+selected>#');
+});
+
+test('the profile form checks and saves every shared text field in form order plus the deletion flags', function () {
+    Storage::fake('public');
+    $user = usrPerson('Full Profile');
+
+    $this->actingAs($user)->patch(route('profile.update'), [
+        'prefix_title' => str_repeat('a', 256),
+        'name' => str_repeat('a', 256),
+        'suffix_title' => str_repeat('a', 256),
+        'personal_email' => 'bad',
+        'phone_number' => str_repeat('1', 51),
+        'mobile_number' => str_repeat('1', 51),
+        'whatsapp' => str_repeat('1', 51),
+        'linkedin' => str_repeat('a', 256),
+        'show_contact_details' => 'maybe',
+        'current_status' => str_repeat('a', 256),
+        'year_of_enrollment' => str_repeat('1', 51),
+        'graduate_year' => str_repeat('1', 51),
+        'activities_caption' => ['not-a-string'],
+        'delete_profile_photo' => 'maybe',
+        'delete_activities_files' => [['nested']],
+        'delete_certification_files' => [['nested']],
+    ]);
+    expect(usrErrorKeys())->toBe([
+        'prefix_title', 'name', 'suffix_title', 'personal_email', 'phone_number', 'mobile_number', 'whatsapp', 'linkedin',
+        'show_contact_details', 'current_status', 'year_of_enrollment', 'graduate_year', 'activities_caption',
+        'delete_profile_photo', 'delete_activities_files.0', 'delete_certification_files.0',
+    ]);
+
+    $saved = [
+        'prefix_title' => 'Dr.',
+        'name' => 'Full Profile Saved',
+        'suffix_title' => 'M.Kom',
+        'personal_email' => 'personal@example.com',
+        'phone_number' => '0315551234',
+        'mobile_number' => '08123456789',
+        'whatsapp' => '08123456789',
+        'linkedin' => 'https://linkedin.com/in/full',
+        'current_status' => 'Intrapreneur',
+        'year_of_enrollment' => '2020',
+        'graduate_year' => '2024',
+        'activities_caption' => 'Campus pitch day',
+    ];
+    $this->actingAs($user)->patch(route('profile.update'), $saved + ['show_contact_details' => '1'])->assertSessionHasNoErrors();
+    expect($user->fresh()->only(array_keys($saved)))->toBe($saved)
+        ->and($user->fresh()->show_contact_details)->toBeTrue();
+
+    $admin = usrAdmin();
+    $this->actingAs($admin)->put(route('users.update', $user), usrPayload([
+        'email' => $user->email, 'password' => null, 'password_confirmation' => null,
+        'delete_activities_files' => [['nested']],
+    ]));
+    expect(usrErrorKeys())->toBe(['delete_activities_files.0']);
+});
+
+test('the admin user list gives URL sorting and student status priority over a JSON body', function () {
+    $admin = usrAdmin();
+    usrPerson('Alice', ['student_status' => 'active', 'year_of_enrollment' => '2021']);
+    usrPerson('Bob', ['student_status' => 'active', 'year_of_enrollment' => '2020']);
+    usrPerson('Carol', ['student_status' => 'alumni']);
+
+    foreach (['sort_name' => ['Alice', 'Bob'], 'sort_year' => ['Bob', 'Alice']] as $sort => $expected) {
+        $response = $this->actingAs($admin)->json('GET', route('users.index').'?student_status=active&'.$sort.'=asc', [
+            'student_status' => 'alumni', $sort => 'desc',
+        ]);
+        expect(usrNames($response))->toBe($expected);
+    }
 });
