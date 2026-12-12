@@ -7,12 +7,9 @@ use App\Http\Requests\UpdateBusinessRequest;
 use App\Models\Business;
 use App\Models\Category;
 use App\Models\Company;
-use App\Models\Province;
-use App\Models\Regency;
 use App\Models\User;
 use App\Services\UploadStorage;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,7 +17,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -62,33 +58,10 @@ class BusinessController extends Controller
             'business' => null,
             'categories' => Category::all(),
             'users' => User::nonAdmins()->orderBy('name')->get(),
-            'provinces' => Province::orderBy('name')->get(),
-            'selectedProvinceId' => null,
-            'availableCities' => collect(),
-            'selectedCityId' => null,
+            ...$this->regionFormData(null, null),
             'memberIds' => [],
             'cancelUrl' => $this->venturesHomeUrl(),
         ]);
-    }
-
-    public function getRegencies(Request $request): JsonResponse
-    {
-        $provinceId = $this->textInput($request, 'province_id');
-        if (! $provinceId) {
-            return new JsonResponse([]);
-        }
-
-        $regencies = Regency::where('province_id', $provinceId)
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(function ($regency) {
-                return [
-                    'id' => $regency->id,
-                    'name' => Str::title(strtolower($regency->name)),
-                ];
-            });
-
-        return new JsonResponse($regencies);
     }
 
     public function show(Business $business): View
@@ -140,21 +113,12 @@ class BusinessController extends Controller
 
         $categories = Category::all();
         $users = User::nonAdmins()->orderBy('name')->get();
-        $provinces = Province::orderBy('name')->get();
-
-        $selectedProvinceId = $this->selectedProvinceId($business->province);
-        $availableCities = $selectedProvinceId
-            ? Regency::where('province_id', $selectedProvinceId)->orderBy('name')->get()
-            : collect();
 
         return view('businesses.form', [
             'business' => $business,
             'categories' => $categories,
             'users' => $users,
-            'provinces' => $provinces,
-            'selectedProvinceId' => $selectedProvinceId,
-            'availableCities' => $availableCities,
-            'selectedCityId' => $this->selectedCityId($availableCities, $business->city),
+            ...$this->regionFormData($business->province, $business->city),
             'memberIds' => $business->members()->pluck('users.id')->toArray(),
             'cancelUrl' => $this->venturesHomeUrl(),
         ]);
