@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Casts\CleanText;
-use App\Support\GoogleDrive;
+use App\Support\UserFiles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -172,17 +172,9 @@ class User extends Authenticatable
         return $this->resolveImage($value, 'profile');
     }
 
-    public function getActivitiesDocUrlAttribute($value)
+    public function getActivitiesDocUrlAttribute($value): array
     {
-        if (empty($value)) {
-            return [];
-        }
-        $decoded = json_decode($value, true);
-        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-            return $decoded;
-        }
-
-        return array_filter(array_map('trim', preg_split('/[;,]+/', $value)));
+        return UserFiles::activities($value);
     }
 
     public function setActivitiesDocUrlAttribute($value)
@@ -192,29 +184,12 @@ class User extends Authenticatable
 
     public function getActivityFilesAttribute(): array
     {
-        return array_map(fn (string $url) => $this->describeUploadedFile($url), array_values($this->activities_doc_url));
+        return UserFiles::editable($this->activities_doc_url);
     }
 
     public function getEditableCertificationFilesAttribute(): array
     {
-        return array_map(fn (string $url) => $this->describeUploadedFile($url), $this->certification_urls);
-    }
-
-    // --- A stored file as the upload lists of the profile forms show it: its address, an image preview when there is one, and its name ---
-
-    private function describeUploadedFile(string $url): array
-    {
-        $name = basename(parse_url($url, PHP_URL_PATH) ?? $url);
-        $previewUrl = null;
-
-        if (GoogleDrive::isDriveUrl($url)) {
-            $id = GoogleDrive::fileId($url);
-            $previewUrl = $id ? GoogleDrive::thumbnailUrl($id, 'w400') : null;
-        } elseif (in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-            $previewUrl = $url;
-        }
-
-        return ['url' => $url, 'previewUrl' => $previewUrl, 'name' => $name];
+        return UserFiles::editable($this->certification_urls);
     }
 
     public function getInitialsAttribute(): string
@@ -276,11 +251,7 @@ class User extends Authenticatable
 
     public function getActivityGalleryUrlsAttribute(): array
     {
-        return collect($this->activities_doc_url)->map(function ($url) {
-            $id = GoogleDrive::isDriveUrl($url) ? GoogleDrive::fileId($url) : null;
-
-            return $id ? GoogleDrive::viewUrl($id) : $url;
-        })->values()->all();
+        return UserFiles::gallery($this->activities_doc_url);
     }
 
     /**
@@ -288,53 +259,12 @@ class User extends Authenticatable
      */
     public function getCertificationUrlsAttribute(): array
     {
-        if (! $this->expertise_certification_url) {
-            return [];
-        }
-
-        return array_values(array_filter(array_map('trim', preg_split('/[;,]+/', $this->expertise_certification_url))));
+        return array_values(UserFiles::splitLinks($this->expertise_certification_url));
     }
 
     public function getCertificationFilesAttribute(): array
     {
-        return array_map(fn (string $url) => $this->describeCertificationFile($url), $this->certification_urls);
-    }
-
-    // --- How a certification link is previewed: Drive and PDF files as documents, Cloudinary PDFs as their JPG rendering ---
-
-    private function describeCertificationFile(string $url): array
-    {
-        $file = ['originalUrl' => $url, 'previewUrl' => $url, 'isPdf' => false, 'isImage' => false, 'isGoogleDrive' => false, 'driveId' => null];
-
-        if (GoogleDrive::isDriveUrl($url)) {
-            $file['isGoogleDrive'] = true;
-            if ($id = GoogleDrive::fileId($url)) {
-                $file['driveId'] = $id;
-                $file['previewUrl'] = GoogleDrive::previewUrl($id);
-            }
-            $file['isPdf'] = true;
-
-            return $file;
-        }
-
-        $extension = strtolower(pathinfo(parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
-        if ($extension === 'pdf') {
-            $file['isPdf'] = true;
-        } elseif (in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'])) {
-            $file['isImage'] = true;
-        } elseif (str_contains(strtolower($url), '.pdf')) {
-            $file['isPdf'] = true;
-        } else {
-            $file['isImage'] = true;
-        }
-
-        if ($file['isPdf'] && str_contains($url, 'cloudinary.com')) {
-            $file['isPdf'] = false;
-            $file['isImage'] = true;
-            $file['previewUrl'] = preg_replace('/\.pdf$/i', '.jpg', $url);
-        }
-
-        return $file;
+        return array_map(UserFiles::certificate(...), $this->certification_urls);
     }
 
     // --- Relationships ---

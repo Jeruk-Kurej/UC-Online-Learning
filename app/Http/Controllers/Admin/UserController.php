@@ -9,17 +9,15 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Business;
 use App\Models\User;
-use App\Services\UploadStorage;
+use App\Services\UserUploads;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -65,7 +63,7 @@ class UserController extends Controller
         return $this->userForm();
     }
 
-    public function store(StoreUserRequest $request): RedirectResponse
+    public function store(StoreUserRequest $request, UserUploads $uploads): RedirectResponse
     {
         $userData = $request->profileData() + [
             'password' => Hash::make($request->validated('password')),
@@ -74,15 +72,7 @@ class UserController extends Controller
             'email_verified_at' => now(),
         ];
 
-        $photo = $request->file('profile_photo_url');
-        if ($photo instanceof UploadedFile) {
-            $userData['profile_photo_url'] = $this->storeProfilePhoto($photo, $userData['name']);
-        }
-
-        $document = $request->file('activities_doc_url');
-        if ($document instanceof UploadedFile) {
-            $userData['activities_doc_url'] = app(UploadStorage::class)->store($document, 'student-activities', 'act_'.Str::slug($userData['name']).'_'.time().'.'.$document->getClientOriginalExtension());
-        }
+        $userData += $uploads->forNewUser($request, $userData['name']);
 
         $newUser = User::create($userData);
         $this->assignBusinesses($request, $newUser);
@@ -97,7 +87,7 @@ class UserController extends Controller
         return $this->userForm($user);
     }
 
-    public function update(UpdateUserRequest $request, User $user): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user, UserUploads $uploads): RedirectResponse
     {
         $userData = $request->profileData();
 
@@ -111,21 +101,7 @@ class UserController extends Controller
             $userData['password'] = Hash::make($request->validated('password'));
         }
 
-        if ($request->boolean('delete_profile_photo_url')) {
-            $user->deleteFileFromStorage($user->profile_photo_url);
-            $userData['profile_photo_url'] = null;
-        }
-
-        if ($request->hasFile('profile_photo_url')) {
-            $user->deleteFileFromStorage($user->profile_photo_url);
-
-            $photo = $request->file('profile_photo_url');
-            if ($photo instanceof UploadedFile) {
-                $userData['profile_photo_url'] = $this->storeProfilePhoto($photo, $userData['name']);
-            }
-        }
-
-        $userData['activities_doc_url'] = $this->syncActivityDocuments($request, $user, $userData['name']);
+        $userData += $uploads->forAdminEdit($request, $user, $userData['name']);
 
         $user->fill($userData);
         $user->save();
@@ -294,41 +270,6 @@ class UserController extends Controller
             'userToEdit' => $user,
             'availableBusinesses' => $availableBusinesses,
         ]);
-    }
-
-    private function storeProfilePhoto(UploadedFile $file, string $name): string
-    {
-        return app(UploadStorage::class)->storeImage($file, 'profile-photos', Str::slug($name).'_'.time().'.'.$file->getClientOriginalExtension());
-    }
-
-    /**
-     * Activity documents after the edit form: flagged ones deleted, new uploads added.
-     */
-    private function syncActivityDocuments(Request $request, User $user, string $name): array
-    {
-        $existingUrls = $user->activities_doc_url ?? [];
-
-        if ($request->has('delete_activities_files')) {
-            foreach ((array) $request->input('delete_activities_files') as $urlToDelete) {
-                if (($key = array_search($urlToDelete, $existingUrls)) !== false) {
-                    $user->deleteFileFromStorage($urlToDelete);
-                    unset($existingUrls[$key]);
-                }
-            }
-            $existingUrls = array_values($existingUrls);
-        }
-
-        $newUrls = [];
-        if ($request->hasFile('activities_docs')) {
-            $files = $request->file('activities_docs');
-            foreach (is_array($files) ? $files : [$files] as $file) {
-                if ($file instanceof UploadedFile) {
-                    $newUrls[] = app(UploadStorage::class)->store($file, 'student-activities', 'act_'.Str::slug($name).'_'.time().'_'.Str::random(5).'.'.$file->getClientOriginalExtension());
-                }
-            }
-        }
-
-        return array_merge($existingUrls, $newUrls);
     }
 
     /**

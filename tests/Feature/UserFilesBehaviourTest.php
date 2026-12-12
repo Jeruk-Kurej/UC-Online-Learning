@@ -310,6 +310,21 @@ test('admin update removes only the first copy of a flagged document', function 
     expect($w['student']->fresh()->activities_doc_url)->toBe(['/storage/student-activities/a.png', '/storage/student-activities/b.pdf']);
 });
 
+test('repeated admin flags remove one copy each before appending uploads to a keyed activity list', function () {
+    $w = uflWorld();
+    $w['student']->forceFill(['activities_doc_url' => '{"a":"same.pdf","b":"keep.png","c":"same.pdf","d":"same.pdf"}'])->save();
+
+    $this->actingAs($w['admin'])->put(route('users.update', $w['student']), uflAdminPayload([
+        'delete_activities_files' => ['same.pdf', 'missing.pdf', 'same.pdf'],
+        'activities_docs' => [UploadedFile::fake()->image('extra.png')],
+    ]))->assertSessionHasNoErrors();
+
+    $urls = $w['student']->fresh()->activities_doc_url;
+    expect($urls)->toHaveCount(3)
+        ->and(array_slice($urls, 0, 2))->toBe(['keep.png', 'same.pdf'])
+        ->and($urls[2])->toStartWith('/storage/student-activities/act_budi-santoso_');
+});
+
 test('admin update compares flagged addresses loosely', function () {
     $w = uflWorld();
     $w['student']->forceFill(['activities_doc_url' => ['10', '/storage/student-activities/b.pdf']])->save();
