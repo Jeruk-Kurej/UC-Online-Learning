@@ -4,19 +4,15 @@
 
 import ajaxList from '../lib/ajax-list';
 import { submitToggle } from '../lib/row-toggle';
-
-function notify(message, type) {
-    if (window.showToast) window.showToast(message, type);
-    else if (type === 'error') alert(message);
-}
+import showToast from '../lib/show-toast';
 
 const testimonyToggle = {
     counter: { selector: '#stat-featured-testimonies', fallback: NaN },
     requireSuccess: true,
-    notify,
+    notify: showToast,
     onError(error) {
         console.error('Error toggling featured status:', error);
-        notify(error.message || 'An error occurred. Please try again.', 'error');
+        showToast(error.message || 'An error occurred. Please try again.', 'error');
     },
 };
 

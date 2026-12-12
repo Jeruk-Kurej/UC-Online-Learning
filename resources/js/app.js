@@ -14,7 +14,6 @@ import activityFiles from './components/activity-files';
 import autoHide from './components/auto-hide';
 import autoplayCarousel from './components/autoplay-carousel';
 import fileDrop from './components/file-drop';
-import guestToasts from './components/guest-toasts';
 import importDropzone from './components/import-dropzone';
 import sharedImportManager from './components/import-manager';
 import profileLightbox from './components/profile-lightbox';
@@ -39,7 +38,6 @@ Alpine.data('profileLightbox', profileLightbox);
 Alpine.data('autoHide', autoHide);
 Alpine.data('achievementList', achievementList);
 Alpine.data('sectionBuilder', sectionBuilder);
-Alpine.data('guestToasts', guestToasts);
 
 // --- Start Alpine once page modules that register Alpine components are loaded ---
 

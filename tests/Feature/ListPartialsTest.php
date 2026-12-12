@@ -3,6 +3,7 @@
 use App\Models\Business;
 use App\Models\Company;
 use App\Models\User;
+use App\View\Components\Flash\Message;
 use Illuminate\Support\Js;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
@@ -324,14 +325,13 @@ test('the app layout shows each session message as its own toast in a fixed orde
         $toast('toast-error', 'bi-exclamation-triangle-fill text-red-700', 'Error text'),
         $toast('toast-info', 'bi-info-circle-fill text-brand-600', 'Status text'),
         $toast('toast-warning', 'bi-exclamation-circle-fill text-amber-600', 'Warn text'),
-        '/'.preg_quote('<div x-data="toastStack" @notify.window="add($event)" class="flex flex-col gap-3">', '/').'/',
+        '/'.preg_quote('@notify.window="add($event)" class="flex flex-col gap-3">', '/').'/',
     ]);
 
     expect($positions)->each->toBeInt()
         ->and($positions)->toBe(collect($positions)->sort()->values()->all())
         ->and($html)->not->toContain('Info key text')
-        ->and($html)->not->toContain('guestToasts')
-        ->and(substr_count($html, 'x-data="toastStack"'))->toBe(1)
+        ->and(substr_count($html, 'x-data="toastStack('))->toBe(1)
         ->and(strpos($html, '<div class="toast-stack">'))->toBeLessThan($positions[0]);
 })->with(['guest' => false, 'signed in' => true]);
 
@@ -341,7 +341,7 @@ test('the app layout without messages renders only the script toast stack', func
     expect($html)->toContain('<div class="toast-stack">')
         ->not->toContain('autoHide(5000)')
         ->not->toContain('autoHide(9000)')
-        ->and(substr_count($html, 'x-data="toastStack"'))->toBe(1);
+        ->and(substr_count($html, 'x-data="toastStack('))->toBe(1);
 });
 
 test('the app layout lists validation errors in one alert toast that stays nine seconds', function () {
@@ -354,7 +354,7 @@ test('the app layout lists validation errors in one alert toast that stays nine 
         ->toContain('<li>Name is required.</li>')
         ->toContain('<li>Email &lt;bad&gt;.</li>')
         ->and(substr_count($html, 'role="alert"'))->toBe(1)
-        ->and(strpos($html, 'autoHide(9000)'))->toBeLessThan(strpos($html, 'x-data="toastStack"'));
+        ->and(strpos($html, 'autoHide(9000)'))->toBeLessThan(strpos($html, 'x-data="toastStack('));
 });
 
 test('the login page sits in the app layout, so its messages are server toasts, not guest toasts', function () {
@@ -362,12 +362,12 @@ test('the login page sits in the app layout, so its messages are server toasts, 
 
     expect($html)->toContain('class="toast toast-error" role="status"')
         ->toContain('Your session has ended. Please log in again.')
-        ->not->toContain('guestToasts');
+        ->and(lstJsArg($html, 'toastStack')['initial'])->toBe([]);
 });
 
 // --- Session messages in the guest layout ---
 
-test('the guest layout hands success, error and status, then every validation error, to guestToasts and leaves warning and info out', function () {
+test('the guest layout hands success, error and status, then every validation error, to the toast stack and leaves warning and info out', function () {
     $html = $this->withSession([
         'warning' => 'Warn text',
         'info' => 'Info key text',
@@ -377,34 +377,44 @@ test('the guest layout hands success, error and status, then every validation er
         'errors' => lstErrors(['email' => ['Email is required.', 'Email <is> odd.']]),
     ])->get(route('password.request'))->assertOk()->getContent();
 
-    expect(lstJsArg($html, 'guestToasts'))->toBe([
+    $options = lstJsArg($html, 'toastStack');
+
+    expect($options['initial'])->toBe([
         ['message' => 'Saved <b>ok</b>', 'type' => 'success'],
         ['message' => 'Bad link', 'type' => 'error'],
         ['message' => 'Link sent', 'type' => 'status'],
         ['message' => 'Email is required.', 'type' => 'error'],
         ['message' => 'Email <is> odd.', 'type' => 'error'],
-    ])->and($html)->toContain('@notify.window="add($event)" class="toast-stack">')
-        ->toContain('x-data="guestToasts(JSON.parse(\'')
+    ])->and($options['timeout'])->toBe(5000)
+        ->and($options['max'])->toBeNull()
+        ->and($html)->toContain('@notify.window="add($event)" class="toast-stack">')
+        ->toContain('x-data="toastStack(JSON.parse(\'')
         ->not->toContain('<b>ok</b>')
         ->not->toContain('Email <is> odd.')
         ->not->toContain('Warn text')
         ->not->toContain('autoHide(')
-        ->not->toContain('x-data="toastStack"')
-        ->and(substr_count($html, 'x-data="guestToasts('))->toBe(1);
+        ->and(substr_count($html, 'x-data="toastStack('))->toBe(1);
 });
 
-test('the guest layout without messages starts guestToasts with an empty list', function () {
-    expect($this->get(route('password.request'))->getContent())
-        ->toContain('<div x-data="guestToasts([])" @notify.window="add($event)" class="toast-stack">');
+test('the guest layout without messages starts the toast stack with an empty list', function () {
+    expect(lstJsArg($this->get(route('password.request'))->getContent(), 'toastStack')['initial'])->toBe([]);
 });
 
-test('both toast lists draw each toast from the same template keyed by type', function () {
+test('the app layout stack shows a script toast four seconds, three at a time', function () {
+    $options = lstJsArg($this->get(route('about'))->getContent(), 'toastStack');
+
+    expect($options['timeout'])->toBe(4000)->and($options['max'])->toBe(3);
+});
+
+test('both toast stacks draw each toast from the same template and the same type map', function () {
     $guest = $this->get(route('password.request'))->getContent();
     $app = $this->get(route('about'))->getContent();
-    $template = '<div class="toast" :class="{ \'toast-success\': toast.type === \'success\', \'toast-error\': toast.type === \'error\', \'toast-info\': toast.type === \'info\' || toast.type === \'status\', \'toast-warning\': toast.type === \'warning\' }" role="status">';
+    $template = '<div class="toast" :class="styles[toast.type]?.class" role="status">';
 
-    expect($guest)->toContain('<template x-for="toast in toasts" :key="toast.id">')->toContain($template)->toContain('<p class="flex-1 text-base text-gray-900" x-text="toast.message"></p>')->toContain('@click="remove(toast.id)"')
-        ->and($app)->toContain('<template x-for="toast in toasts" :key="toast.id">')->toContain($template)->toContain('<p class="flex-1 text-base text-gray-900" x-text="toast.message"></p>')->toContain('@click="remove(toast.id)"');
+    foreach ([$guest, $app] as $html) {
+        expect($html)->toContain('<template x-for="toast in toasts" :key="toast.id">')->toContain($template)->toContain('<p class="flex-1 text-base text-gray-900" x-text="toast.message"></p>')->toContain('@click="remove(toast.id)"')
+            ->and(lstJsArg($html, 'toastStack')['styles'])->toBe(Message::STYLES);
+    }
 });
 
 // --- Tom Select hooks ---
