@@ -432,6 +432,6 @@ class User extends Authenticatable
             return true;
         }
 
-        return $viewer !== null && $this->collabStatusWith($viewer) === 'accepted';
+        return $viewer !== null && $this->collabStatusWith($viewer) === Collab::STATUS_ACCEPTED;
     }
 }

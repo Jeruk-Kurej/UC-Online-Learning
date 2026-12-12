@@ -58,9 +58,9 @@
                                 </div>
                             </div>
                             <div>
-                                @if ($collab->status === 'pending')
+                                @if ($collab->isPending())
                                     <span class="badge badge-warning text-sm"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Waiting for an answer</span>
-                                @elseif ($collab->status === 'accepted')
+                                @elseif ($collab->isAccepted())
                                     <span class="badge badge-success text-sm"><i class="bi bi-check-circle" aria-hidden="true"></i> Connected</span>
                                 @else
                                     <span class="badge badge-danger text-sm"><i class="bi bi-x-circle" aria-hidden="true"></i> Declined</span>
