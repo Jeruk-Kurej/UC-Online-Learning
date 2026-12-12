@@ -106,3 +106,20 @@ test('a connection card shows the partner\'s contacts and links only a public bu
     textBusiness($partner, 'approved', ['name' => 'Open Venture']);
     $this->actingAs($me)->get(route('inbox.index'))->assertSee('Open Venture');
 });
+
+test('profiles link the account email while accepted connections link the personal email', function () {
+    $me = User::factory()->create();
+    $partner = User::factory()->create([
+        'email' => 'account@example.test',
+        'personal_email' => 'personal@example.test',
+        'show_contact_details' => false,
+    ]);
+    Collab::create(['sender_id' => $me->id, 'recipient_id' => $partner->id, 'status' => 'accepted']);
+
+    $this->actingAs($me)->get(route('users.show', $partner))->assertOk()
+        ->assertSee('mailto:account@example.test', false)
+        ->assertDontSee('mailto:personal@example.test', false);
+    $this->get(route('inbox.index'))->assertOk()
+        ->assertSee('mailto:personal@example.test', false)
+        ->assertDontSee('mailto:account@example.test', false);
+});

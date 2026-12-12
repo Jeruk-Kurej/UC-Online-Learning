@@ -24,10 +24,7 @@
         <p class="mt-2 line-clamp-3 min-h-[4.875rem] text-base text-gray-700">{{ $kind === 'intrapreneur' ? $business->job_description : $business->unique_value_proposition ?? $business->description }}</p>
 
         @if ($showOwner && $business->public_owner)
-            <span class="mt-auto flex items-center gap-2 pt-4">
-                <x-ui.thumb :src="$business->public_owner->has_profile_photo ? $business->public_owner->profile_photo_url : null" :name="$business->public_owner->name" size="h-9 w-9" round class="text-sm" />
-                <span class="min-w-0 truncate text-sm font-semibold text-brand-700">by {{ $business->public_owner->name }} &raquo;</span>
-            </span>
+            <x-people.person-row :person="$business->public_owner" variant="byline" />
         @endif
     </span>
 </a>

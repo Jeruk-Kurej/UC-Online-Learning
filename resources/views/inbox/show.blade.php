@@ -15,13 +15,9 @@
             {{-- --- Sender --- --}}
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 @if ($message->sender)
-                    <div class="flex items-center gap-4">
-                        <x-ui.thumb :src="$message->sender->profile_photo_url" :name="$message->sender->name" size="h-14 w-14" round class="text-xl" />
-                        <div class="min-w-0">
-                            <a href="{{ route('users.show', $message->sender) }}" class="block text-lg font-semibold text-brand-900 hover:underline">{{ $message->sender->name }}</a>
-                            <p class="text-sm text-gray-600">{{ $message->sender->current_status }}</p>
-                        </div>
-                    </div>
+                    <x-people.person-row :person="$message->sender">
+                        <p class="text-sm text-gray-600">{{ $message->sender->current_status }}</p>
+                    </x-people.person-row>
                     <a href="{{ route('users.show', $message->sender) }}" class="btn btn-secondary btn-sm">View profile</a>
                 @else
                     <p class="text-lg font-semibold text-gray-900">System message</p>
@@ -55,7 +51,7 @@
                             <p class="text-base font-semibold text-green-800"><i class="bi bi-check-circle" aria-hidden="true"></i> You are connected with {{ $message->sender->name }}.</p>
                             <div class="flex flex-wrap gap-2">
                                 @if ($message->sender->whatsapp && $message->sender->contactsVisibleTo(auth()->user()))
-                                    <a href="{{ $message->sender->whatsapp_link }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="bi bi-whatsapp" aria-hidden="true"></i> Message on WhatsApp</a>
+                                    <x-people.contact-link :href="$message->sender->whatsapp_link" icon="bi-whatsapp" label="Message on WhatsApp" new-tab button :fill-row="false" />
                                 @endif
                                 @if ($senderBusiness)
                                     <a href="{{ route('businesses.show', $senderBusiness) }}" class="btn btn-secondary btn-sm">View their business</a>
