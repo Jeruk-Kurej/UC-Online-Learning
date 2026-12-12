@@ -226,7 +226,12 @@ test('a stranger is refused the achievement form, save and delete with the messa
 test('an admin edits and updates any work profile and adds an achievement through a form post', function () {
     $w = accWorld();
 
-    $this->actingAs($w['admin'])->get(route('intrapreneurs.edit', $w['company']))->assertOk()->assertViewIs('work-profiles.edit');
+    $this->actingAs($w['admin'])->get(route('intrapreneurs.edit', $w['company']))->assertOk()
+        ->assertViewIs('work-profiles.form')
+        ->assertViewHas('company', fn ($company) => $company->is($w['company']))
+        ->assertSee('action="'.route('intrapreneurs.update', $w['company']).'"', false)
+        ->assertSee('name="_method" value="PUT"', false)
+        ->assertSee('Delete work profile');
     $this->actingAs($w['admin'])->put(route('intrapreneurs.update', $w['company']), accCompanyPayload())
         ->assertRedirect(route('intrapreneurs.show', $w['company']))
         ->assertSessionHas('success', 'Work profile updated successfully!');

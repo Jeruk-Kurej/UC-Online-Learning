@@ -5,13 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CompanyRequest;
 use App\Models\Category;
 use App\Models\Company;
-use App\Models\User;
-use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -19,54 +14,39 @@ use Illuminate\View\View;
  */
 class CompanyController extends Controller
 {
-    use Concerns\ResolvesRegionNames;
+    use Concerns\HandlesVentures;
 
     public function show(Company $company): View
     {
         $company->load(['user', 'category']);
 
-        $canManage = Gate::allows('update', $company);
-
-        abort_unless($company->isPublic() || $canManage, 404);
+        [$canManage, $showReviewNotice] = $this->ventureAccess($company);
 
         return view('work-profiles.show', [
             'company' => $company,
             'student' => $company->user,
             'canManage' => $canManage,
-            'showReviewNotice' => $canManage && ! $company->isPublic(),
+            'showReviewNotice' => $showReviewNotice,
         ]);
     }
 
     public function create(): View
     {
-        $categories = Category::all();
-
-        return view('work-profiles.create', [
-            'company' => null,
-            'categories' => $categories,
-            ...$this->regionFormData(null, null),
-            'companyScales' => Company::SCALES,
-            'owners' => $this->currentUserIsAdmin() ? User::nonAdmins()->orderBy('name')->get() : collect(),
-            'cancelUrl' => $this->venturesHomeUrl(),
-        ]);
+        return $this->form(null);
     }
 
     public function store(CompanyRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $data = $request->validated();
 
         $isAdmin = $this->currentUserIsAdmin();
 
         // --- A student adds their own work profile and it waits for approval; an admin adds it for the student picked as owner, approved ---
-        $data = $validated;
-        $data['user_id'] = $isAdmin ? $validated['user_id'] : Auth::id();
+        $data['user_id'] = $isAdmin ? $data['user_id'] : Auth::id();
         $data['is_visible'] = true;
         $data['approval_status'] = Company::initialApprovalStatusFor(Auth::user());
 
-        $logo = $request->file('logo_url');
-        if ($logo instanceof UploadedFile) {
-            $data['logo_url'] = $this->storeLogo($logo, $validated['name']);
-        }
+        $data = array_replace($data, $this->logoChanges($request));
 
         $company = Company::create($this->resolveRegionNames($data, titleCase: true));
 
@@ -77,37 +57,17 @@ class CompanyController extends Controller
     {
         $this->authorize('update', $company);
 
-        $categories = Category::all();
-
-        return view('work-profiles.edit', [
-            'company' => $company,
-            'categories' => $categories,
-            ...$this->regionFormData($company->province, $company->city),
-            'companyScales' => Company::SCALES,
-        ]);
+        return $this->form($company);
     }
 
     public function update(Company $company, CompanyRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $data = $request->validated();
 
-        $data = $validated;
+        $data = array_replace($data, $this->logoChanges($request, $company));
 
-        if ($request->boolean('delete_logo')) {
-            $company->deleteFileFromStorage($company->getRawOriginal('logo_url'));
-            $data['logo_url'] = null;
-        }
-
-        if ($request->hasFile('logo_url')) {
-            $company->deleteFileFromStorage($company->getRawOriginal('logo_url'));
-            $logo = $request->file('logo_url');
-            if ($logo instanceof UploadedFile) {
-                $data['logo_url'] = $this->storeLogo($logo, $validated['name']);
-            }
-        }
-
-        if ($validated['name'] !== $company->name) {
-            $data['slug'] = $company->freshSlugFor($validated['name']);
+        if ($data['name'] !== $company->name) {
+            $data['slug'] = $company->freshSlugFor($data['name']);
         }
 
         $resubmission = $company->resubmissionBy($request->user());
@@ -130,8 +90,15 @@ class CompanyController extends Controller
 
     // --- Form helpers ---
 
-    private function storeLogo(UploadedFile $file, string $name): string
+    private function form(?Company $company): View
     {
-        return app(UploadStorage::class)->storeImage($file, 'company-logos', Str::slug($name).'_'.time().'.'.$file->getClientOriginalExtension());
+        return view('work-profiles.form', [
+            'company' => $company,
+            'categories' => Category::all(),
+            ...$this->regionFormData($company?->province, $company?->city),
+            'companyScales' => Company::SCALES,
+            'owners' => $company ? collect() : $this->ventureOwners(),
+            'cancelUrl' => $company ? route('intrapreneurs.show', $company) : $this->venturesHomeUrl(),
+        ]);
     }
 }

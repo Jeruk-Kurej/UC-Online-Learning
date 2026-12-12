@@ -3,6 +3,7 @@
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\Admin\BusinessController as AdminBusinessController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\UcTestimonyController as AdminUcTestimonyController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\CollabController;
@@ -15,8 +16,10 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegencyController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\ShowcaseController;
 use App\Http\Controllers\UcTestimonyController;
 use App\Http\Controllers\UserProfileController;
+use App\Http\Controllers\VentureDirectoryController;
 use Illuminate\Support\Facades\Route;
 
 // --- Public routes ---
@@ -26,7 +29,7 @@ Route::redirect('/featured', '/', 301)->name('featured');
 Route::middleware(['throttle:showcase'])->group(function () {
     Route::get('/', [FeaturedController::class, 'index'])->name('home');
     Route::get('/about', AboutController::class)->name('about');
-    Route::get('/business', [BusinessController::class, 'index'])->name('businesses.index');
+    Route::get('/business', [VentureDirectoryController::class, 'index'])->name('businesses.index');
     Route::get('/google-drive-image/{id}', [UserProfileController::class, 'proxyGoogleDriveImage'])->name('google-drive-image');
 });
 
@@ -95,8 +98,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->group(functio
     Route::post('/business/{business}/status', [AdminBusinessController::class, 'updateStatus'])->name('businesses.update-status');
     Route::post('/intrapreneurs/{company}/status', [AdminBusinessController::class, 'updateCompanyStatus'])->name('intrapreneurs.update-status');
 
-    Route::get('/testimonies', [UcTestimonyController::class, 'adminIndex'])->name('uc-testimonies.admin');
-    Route::post('/testimonies/{user:id}/toggle-featured', [UcTestimonyController::class, 'toggleFeatured'])->name('uc-testimonies.toggle-featured');
+    Route::get('/testimonies', [AdminUcTestimonyController::class, 'adminIndex'])->name('uc-testimonies.admin');
+    Route::post('/testimonies/{user:id}/toggle-featured', [AdminUcTestimonyController::class, 'toggleFeatured'])->name('uc-testimonies.toggle-featured');
 
     Route::get('/pages/{page:slug}/edit', [PageController::class, 'edit'])->name('pages.edit');
     Route::put('/pages/{page:slug}', [PageController::class, 'update'])->name('pages.update');
@@ -104,7 +107,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->group(functio
 
 Route::middleware(['throttle:showcase'])->group(function () {
     // --- Business resolver ---
-    Route::get('/business/{slug}', [BusinessController::class, 'resolveShowcase'])->name('showcase.resolve');
+    Route::get('/business/{slug}', [ShowcaseController::class, 'resolveShowcase'])->name('showcase.resolve');
 
     // --- Same-URI routes after the resolver, kept only for route() URL generation ---
     Route::get('/business/{company}', [CompanyController::class, 'show'])->name('intrapreneurs.show');
