@@ -1,4 +1,4 @@
-import TomSelect from 'tom-select/dist/js/tom-select.complete.js';
+import { searchableSelect } from '../lib/tom-select';
 
 // --- Role-dependent sections ---
 // Admin accounts have no student status, contact details, academic extras or business assignments.
@@ -32,10 +32,8 @@ export default function initUserForm() {
         return;
     }
 
-    new TomSelect(roleSelect, {
-        create: false,
+    searchableSelect(roleSelect, {
         placeholder: 'Select Role',
-        searchField: ['text'],
         onChange: (value) => toggleStudentFields(value),
     });
 

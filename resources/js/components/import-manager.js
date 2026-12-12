@@ -2,7 +2,9 @@
 // Used by partials/import-progress on the admin user and business lists; the partial passes the endpoint URLs as
 // data-check-url, data-progress-url (with __ID__ for the import id) and data-clear-url.
 
-import { sendJson } from '../lib/json-request';
+import { activeImport } from '../lib/active-import';
+import { csrfToken, sendJson } from '../lib/json-request';
+import { uploadWithProgress } from '../lib/upload-with-progress';
 
 export default function sharedImportManager() {
     return {
@@ -19,27 +21,24 @@ export default function sharedImportManager() {
         visible: false,
         showDetailModal: false,
         polling: null,
+        pollCount: 0,
+        _lastCurrent: undefined,
         fileName: '',
         urls: {},
 
         init() {
             this.urls = { ...this.$el.dataset };
 
-            // --- Restore from localStorage first (survives a page refresh) ---
-            const saved = localStorage.getItem('uco_active_import');
+            // --- Restore from the browser first (survives a page refresh) ---
+            const saved = activeImport.load();
             if (saved) {
-                try {
-                    const parsed = JSON.parse(saved);
-                    if (parsed.importId) {
-                        this.importId = parsed.importId;
-                        this.fileName = parsed.fileName || '';
-                        this.format = parsed.format || 'Processing...';
-                        this.status = 'processing';
-                        this.visible = true;
-                        this.startPolling();
-                        return;
-                    }
-                } catch (e) {}
+                this.importId = saved.importId;
+                this.fileName = saved.fileName || '';
+                this.format = saved.format || 'Processing...';
+                this.status = 'processing';
+                this.visible = true;
+                this.startPolling();
+                return;
             }
 
             this.checkActiveImport().then(() => {
@@ -56,7 +55,7 @@ export default function sharedImportManager() {
                 const res = await fetch(this.urls.checkUrl, {
                     headers: {
                         Accept: 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'X-CSRF-TOKEN': csrfToken(),
                     },
                 });
                 const data = await res.json();
@@ -68,6 +67,8 @@ export default function sharedImportManager() {
             }
         },
 
+        // --- Upload ---
+
         uploadImportFile(formOrEvent) {
             const form = formOrEvent.target ? formOrEvent.target : formOrEvent;
             const fileInput = form.querySelector('input[type="file"]');
@@ -76,11 +77,19 @@ export default function sharedImportManager() {
                 return;
             }
 
-            const file = fileInput.files[0];
-            this.fileName = file.name;
+            this.fileName = fileInput.files[0].name;
 
             window.dispatchEvent(new CustomEvent('close-import-modal'));
 
+            this.resetProgress();
+
+            uploadWithProgress(form.action, new FormData(form), (percent) => (this.uploadPercent = percent)).then(
+                (reply) => this.handleUploadReply(reply),
+                () => this.failUpload('Network error during file upload.'),
+            );
+        },
+
+        resetProgress() {
             this.visible = true;
             this.status = 'uploading';
             this.uploadPercent = 0;
@@ -90,64 +99,47 @@ export default function sharedImportManager() {
             this.success = 0;
             this.skipped = 0;
             this.percent = 0;
-
-            const formData = new FormData(form);
-            const xhr = new XMLHttpRequest();
-
-            xhr.open('POST', form.action, true);
-            xhr.setRequestHeader('Accept', 'application/json');
-            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-            xhr.setRequestHeader('X-CSRF-TOKEN', document.querySelector('meta[name="csrf-token"]').content);
-
-            xhr.upload.addEventListener('progress', (e) => {
-                if (e.lengthComputable) {
-                    this.uploadPercent = Math.round((e.loaded / e.total) * 100);
-                }
-            });
-
-            xhr.onload = () => {
-                if (xhr.status === 200) {
-                    try {
-                        const data = JSON.parse(xhr.responseText);
-                        if (data.success && data.importId) {
-                            this.importId = data.importId;
-                            this.format = data.format || 'Excel Importer';
-                            this.status = 'processing';
-                            localStorage.setItem(
-                                'uco_active_import',
-                                JSON.stringify({
-                                    importId: this.importId,
-                                    fileName: this.fileName,
-                                    format: this.format,
-                                }),
-                            );
-                            this.startPolling();
-                        } else {
-                            this.status = 'failed';
-                            this.errors.push(data.message || 'Server error occurred during queue registration.');
-                        }
-                    } catch (e) {
-                        this.status = 'failed';
-                        this.errors.push('Failed to parse upload response.');
-                    }
-                } else {
-                    let errMsg = 'File upload failed.';
-                    try {
-                        const data = JSON.parse(xhr.responseText);
-                        errMsg = data.message || errMsg;
-                    } catch (e) {}
-                    this.status = 'failed';
-                    this.errors.push(errMsg);
-                }
-            };
-
-            xhr.onerror = () => {
-                this.status = 'failed';
-                this.errors.push('Network error during file upload.');
-            };
-
-            xhr.send(formData);
         },
+
+        handleUploadReply({ status, text }) {
+            if (status !== 200) {
+                let message = 'File upload failed.';
+                try {
+                    message = JSON.parse(text).message || message;
+                } catch (e) {}
+                this.failUpload(message);
+                return;
+            }
+
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                this.failUpload('Failed to parse upload response.');
+                return;
+            }
+
+            if (data.success && data.importId) {
+                this.startProcessing(data);
+            } else {
+                this.failUpload(data.message || 'Server error occurred during queue registration.');
+            }
+        },
+
+        startProcessing(data) {
+            this.importId = data.importId;
+            this.format = data.format || 'Excel Importer';
+            this.status = 'processing';
+            activeImport.save(this.importId, this.fileName, this.format);
+            this.startPolling();
+        },
+
+        failUpload(message) {
+            this.status = 'failed';
+            this.errors.push(message);
+        },
+
+        // --- Progress ---
 
         startPolling() {
             if (!this.importId) return;
@@ -185,7 +177,7 @@ export default function sharedImportManager() {
                 if (this.status === 'completed' || this.status === 'failed') {
                     clearInterval(this.polling);
                     this.polling = null;
-                    localStorage.removeItem('uco_active_import');
+                    activeImport.clear();
                     this._refreshPageList();
                     this._clearActiveImport();
                 }
@@ -231,7 +223,7 @@ export default function sharedImportManager() {
                 this.polling = null;
             }
 
-            localStorage.removeItem('uco_active_import');
+            activeImport.clear();
 
             this._clearActiveImport();
 

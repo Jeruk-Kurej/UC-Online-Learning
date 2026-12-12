@@ -1,4 +1,4 @@
-import TomSelect from 'tom-select/dist/js/tom-select.complete.js';
+import { searchableSelect } from '../lib/tom-select';
 
 // --- Price type ---
 
@@ -23,11 +23,7 @@ export default function initOfferingForm() {
         }
     };
 
-    const ts = new TomSelect(priceTypeSelect, {
-        create: false,
-        placeholder: 'Choose one',
-        searchField: ['text'],
-    });
+    const ts = searchableSelect(priceTypeSelect, { placeholder: 'Choose one' });
 
     ts.on('change', (val) => handlePriceTypeChange(val));
     handlePriceTypeChange(ts.getValue());
