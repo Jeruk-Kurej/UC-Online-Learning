@@ -1,6 +1,7 @@
 // --- Achievements on a work profile, deletable by their owner ---
 // x-data="achievementList(@js($achievements), @js($deleteUrl))"
 
+import { confirmAction } from '../lib/confirm-form';
 import { readJsonOrThrow, sendJson } from '../lib/json-request';
 
 export default function achievementList(achievements, deleteUrl) {
@@ -8,8 +9,8 @@ export default function achievementList(achievements, deleteUrl) {
         achievements,
         loading: false,
 
-        deleteAchievement(index) {
-            if (!confirm('Are you sure you want to delete this achievement?')) return;
+        deleteAchievement(index, button) {
+            if (!confirmAction(button)) return;
             this.loading = true;
             sendJson(deleteUrl, 'DELETE', { index: index, text: this.achievements[index] })
                 .then(readJsonOrThrow)

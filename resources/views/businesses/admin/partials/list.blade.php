@@ -43,7 +43,7 @@
                     <td data-label="Actions">
                         <div class="flex flex-wrap justify-end gap-2 md:flex-nowrap">
                             <a href="{{ $viewType === 'intrapreneur' ? route('intrapreneurs.show', $b) : route('businesses.show', $b) }}" class="btn btn-secondary btn-sm">View</a>
-                            <button type="button" class="btn btn-secondary btn-sm" data-status-modal="{{ json_encode(['name' => $b->name, 'status' => $b->status, 'reason' => $b->rejection_reason, 'url' => $viewType === 'intrapreneur' ? route('intrapreneurs.update-status', $b, false) : route('businesses.update-status', $b, false)]) }}">Change status</button>
+                            <button type="button" class="btn btn-secondary btn-sm" @click="openStatusModal($el.dataset.statusModal)" data-status-modal="{{ json_encode(['name' => $b->name, 'status' => $b->status, 'reason' => $b->rejection_reason, 'url' => $viewType === 'intrapreneur' ? route('intrapreneurs.update-status', $b, false) : route('businesses.update-status', $b, false)]) }}">Change status</button>
                         </div>
                     </td>
                 </tr>

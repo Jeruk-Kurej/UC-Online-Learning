@@ -68,7 +68,7 @@
                                     <i class="bi bi-trophy mt-1 text-xl text-brand-700" aria-hidden="true"></i>
                                     <p class="min-w-0 flex-1 text-base text-gray-800" x-text="item"></p>
                                     @if ($canManage)
-                                        <button type="button" @click="deleteAchievement(index)" class="btn btn-danger btn-sm">Delete</button>
+                                        <button type="button" data-confirm="Are you sure you want to delete this achievement?" @click="deleteAchievement(index, $el)" class="btn btn-danger btn-sm">Delete</button>
                                     @endif
                                 </li>
                             </template>

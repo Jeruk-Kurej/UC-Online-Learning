@@ -10,6 +10,15 @@ function businessAdminList() {
         ...ajaxList({ restoreOnBack: false, keep: { type: 'viewType' } }),
         showImportModal: false,
         viewType: '',
+
+        // --- Status dialog: row data travels as JSON to avoid inline JavaScript ---
+        showStatusModal: false,
+        review: {},
+        openStatusModal(payload) {
+            this.review = JSON.parse(payload);
+            this.review.reason ||= '';
+            this.showStatusModal = true;
+        },
         switchType(type) {
             this.viewType = type;
             const typeInput = this.$refs.filterForm.querySelector('[name=type]');
@@ -19,36 +28,6 @@ function businessAdminList() {
             this.updateList();
         },
     };
-}
-
-function openStatusModal(data) {
-    const modal = document.getElementById('statusModal');
-    const form = document.getElementById('statusForm');
-    const nameDisplay = document.getElementById('businessNameDisplay');
-    const statusSelect = document.getElementById('statusSelect');
-    const reasonArea = document.getElementById('rejection_reason');
-
-    form.action = data.url;
-    nameDisplay.innerText = `Updating: ${data.name}`;
-    statusSelect.value = data.status;
-    reasonArea.value = data.reason || '';
-
-    modal.classList.remove('hidden');
-    toggleReasonField();
-}
-
-function closeStatusModal() {
-    document.getElementById('statusModal').classList.add('hidden');
-}
-
-function toggleReasonField() {
-    const status = document.getElementById('statusSelect').value;
-    const reasonField = document.getElementById('reasonField');
-    if (status === 'rejected' || status === 'need_revision') {
-        reasonField.classList.remove('hidden');
-    } else {
-        reasonField.classList.add('hidden');
-    }
 }
 
 // --- Featured toggle over AJAX: one request at a time per button, the new state comes from the server ---
@@ -84,25 +63,6 @@ document.addEventListener('submit', function (e) {
         .finally(() => {
             button.disabled = false;
         });
-});
-
-// --- Wiring (markup uses data attributes instead of inline handlers) ---
-
-document.addEventListener('click', (event) => {
-    const opener = event.target.closest('[data-status-modal]');
-    if (opener) {
-        openStatusModal(JSON.parse(opener.dataset.statusModal));
-    }
-
-    if (event.target.closest('[data-status-modal-close]')) {
-        closeStatusModal();
-    }
-});
-
-document.addEventListener('change', (event) => {
-    if (event.target.closest('[data-status-select]')) {
-        toggleReasonField();
-    }
 });
 
 window.Alpine.data('businessAdminList', businessAdminList);

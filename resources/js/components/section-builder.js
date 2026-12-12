@@ -1,6 +1,7 @@
 // --- About page section builder: add, remove, reorder and edit sections, then save as JSON ---
 // x-data="sectionBuilder(initialSections)" with data-save-url on the same element; the server always sends at least the default sections (Page::sectionsFor).
 
+import { confirmAction } from '../lib/confirm-form';
 import { sendJson } from '../lib/json-request';
 
 export default function sectionBuilder(initialSections) {
@@ -50,8 +51,8 @@ export default function sectionBuilder(initialSections) {
             this.sections.push(newSec);
         },
 
-        removeSection(idx) {
-            if (confirm('Remove this section?')) {
+        removeSection(idx, button) {
+            if (confirmAction(button)) {
                 this.sections.splice(idx, 1);
             }
         },
