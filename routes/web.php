@@ -33,90 +33,89 @@ Route::middleware(['throttle:showcase'])->group(function () {
     Route::get('/google-drive-image/{id}', [UserProfileController::class, 'proxyGoogleDriveImage'])->name('google-drive-image');
 });
 
-// --- Authenticated routes ---
-
-// --- Import progress: only admins import, so only admins read it (same addresses as before, no /admin prefix) ---
-
-Route::middleware(['auth', 'verified', 'admin'])->group(function () {
-    Route::get('/import-progress/check', [ImportController::class, 'checkActive'])->name('import.check');
-    Route::get('/import-progress/{sessionId}', [ImportController::class, 'progress'])->name('import.progress');
-    Route::post('/clear-active-import', [ImportController::class, 'clearActive'])->name('import.clear');
-});
+// --- Member routes ---
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    // --- Profile and account ---
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/my-testimony', [UcTestimonyController::class, 'my'])->name('uc-testimonies.my');
+    Route::post('/uc-testimonies', [UcTestimonyController::class, 'store'])->name('uc-testimonies.store');
+    Route::get('/api/regencies', [RegencyController::class, 'index'])->name('api.regencies');
 
+    // --- Inbox and collabs ---
     Route::get('/inbox', [InboxController::class, 'index'])->name('inbox.index');
     Route::get('/inbox/{message}', [InboxController::class, 'show'])->name('inbox.show');
-
-    // --- Collabs ---
     Route::post('/collabs/{user}', [CollabController::class, 'store'])->name('collabs.store');
     Route::post('/collabs/{collab}/accept', [CollabController::class, 'accept'])->name('collabs.accept');
     Route::post('/collabs/{collab}/reject', [CollabController::class, 'reject'])->name('collabs.reject');
 
+    // --- Businesses and offerings ---
     Route::get('/my-business', [BusinessController::class, 'my'])->name('businesses.my');
     Route::get('/business/create', [BusinessController::class, 'create'])->name('businesses.create');
     Route::post('/business', [BusinessController::class, 'store'])->name('businesses.store');
     Route::get('/business/{business}/edit', [BusinessController::class, 'edit'])->name('businesses.edit');
     Route::put('/business/{business}', [BusinessController::class, 'update'])->name('businesses.update');
     Route::delete('/business/{business}', [BusinessController::class, 'destroy'])->name('businesses.destroy');
-    Route::get('/api/regencies', [RegencyController::class, 'index'])->name('api.regencies');
-
-    Route::get('/my-testimony', [UcTestimonyController::class, 'my'])->name('uc-testimonies.my');
-    Route::post('/uc-testimonies', [UcTestimonyController::class, 'store'])->name('uc-testimonies.store');
-
-    // --- Products and Services CRUD ---
     Route::resource('business.products', ProductController::class)->parameters(['business' => 'business'])->names('businesses.products')->except(['index', 'show']);
     Route::resource('business.services', ServiceController::class)->parameters(['business' => 'business'])->names('businesses.services')->except(['index', 'show']);
 
-    // --- Intrapreneur Achievements ---
-    Route::get('/intrapreneurs/{company}/achievements/create', [CompanyAchievementController::class, 'create'])->name('intrapreneurs.create_achievement');
-    Route::post('/intrapreneurs/{company}/achievements', [CompanyAchievementController::class, 'store'])->name('intrapreneurs.add_achievement');
-    Route::delete('/intrapreneurs/{company}/achievements', [CompanyAchievementController::class, 'destroy'])->name('intrapreneurs.delete_achievement');
-
-    // --- Intrapreneur / Company Management ---
+    // --- Work profiles and achievements ---
     Route::get('/intrapreneurs/create', [CompanyController::class, 'create'])->name('intrapreneurs.create');
     Route::post('/intrapreneurs', [CompanyController::class, 'store'])->name('intrapreneurs.store');
     Route::get('/intrapreneurs/{company}/edit', [CompanyController::class, 'edit'])->name('intrapreneurs.edit');
     Route::put('/intrapreneurs/{company}', [CompanyController::class, 'update'])->name('intrapreneurs.update');
     Route::delete('/intrapreneurs/{company}', [CompanyController::class, 'destroy'])->name('intrapreneurs.destroy');
+    Route::get('/intrapreneurs/{company}/achievements/create', [CompanyAchievementController::class, 'create'])->name('intrapreneurs.create_achievement');
+    Route::post('/intrapreneurs/{company}/achievements', [CompanyAchievementController::class, 'store'])->name('intrapreneurs.add_achievement');
+    Route::delete('/intrapreneurs/{company}/achievements', [CompanyAchievementController::class, 'destroy'])->name('intrapreneurs.delete_achievement');
 });
 
 // --- Admin routes ---
 
-Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->group(function () {
-    Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
-    Route::post('/users/import', [AdminUserController::class, 'import'])->name('users.import');
-    Route::get('/users/stats', [AdminUserController::class, 'stats'])->name('users.stats');
-    Route::post('/users/{user}/toggle-featured', [AdminUserController::class, 'toggleFeatured'])->name('users.toggle-featured');
-    Route::post('/users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
+Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+    // --- Import progress (kept without /admin prefix; /check must stay above /{sessionId}) ---
+    Route::get('/import-progress/check', [ImportController::class, 'checkActive'])->name('import.check');
+    Route::get('/import-progress/{sessionId}', [ImportController::class, 'progress'])->name('import.progress');
+    Route::post('/clear-active-import', [ImportController::class, 'clearActive'])->name('import.clear');
 
-    Route::post('/business/import', [AdminBusinessController::class, 'import'])->name('businesses.import');
-    Route::post('/business/{business}/toggle-featured', [AdminBusinessController::class, 'toggleFeatured'])->name('businesses.toggle-featured');
-    Route::get('/business', [AdminBusinessController::class, 'index'])->name('businesses.admin');
-    Route::post('/business/{business}/status', [AdminBusinessController::class, 'updateStatus'])->name('businesses.update-status');
-    Route::post('/intrapreneurs/{company}/status', [AdminBusinessController::class, 'updateCompanyStatus'])->name('intrapreneurs.update-status');
+    Route::prefix('admin')->group(function () {
+        // --- Users ---
+        Route::get('/users/stats', [AdminUserController::class, 'stats'])->name('users.stats');
+        Route::post('/users/import', [AdminUserController::class, 'import'])->name('users.import');
+        Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
+        Route::post('/users/{user}/toggle-featured', [AdminUserController::class, 'toggleFeatured'])->name('users.toggle-featured');
+        Route::post('/users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
 
-    Route::get('/testimonies', [AdminUcTestimonyController::class, 'adminIndex'])->name('uc-testimonies.admin');
-    Route::post('/testimonies/{user:id}/toggle-featured', [AdminUcTestimonyController::class, 'toggleFeatured'])->name('uc-testimonies.toggle-featured');
+        // --- Businesses and work profiles ---
+        Route::get('/business', [AdminBusinessController::class, 'index'])->name('businesses.admin');
+        Route::post('/business/import', [AdminBusinessController::class, 'import'])->name('businesses.import');
+        Route::post('/business/{business}/status', [AdminBusinessController::class, 'updateStatus'])->name('businesses.update-status');
+        Route::post('/business/{business}/toggle-featured', [AdminBusinessController::class, 'toggleFeatured'])->name('businesses.toggle-featured');
+        Route::post('/intrapreneurs/{company}/status', [AdminBusinessController::class, 'updateCompanyStatus'])->name('intrapreneurs.update-status');
 
-    Route::get('/pages/{page:slug}/edit', [PageController::class, 'edit'])->name('pages.edit');
-    Route::put('/pages/{page:slug}', [PageController::class, 'update'])->name('pages.update');
+        // --- Testimonies ---
+        Route::get('/testimonies', [AdminUcTestimonyController::class, 'adminIndex'])->name('uc-testimonies.admin');
+        Route::post('/testimonies/{user:id}/toggle-featured', [AdminUcTestimonyController::class, 'toggleFeatured'])->name('uc-testimonies.toggle-featured');
+
+        // --- Pages ---
+        Route::get('/pages/{page:slug}/edit', [PageController::class, 'edit'])->name('pages.edit');
+        Route::put('/pages/{page:slug}', [PageController::class, 'update'])->name('pages.update');
+    });
 });
 
-Route::middleware(['throttle:showcase'])->group(function () {
-    // --- Business resolver ---
-    Route::get('/business/{slug}', [ShowcaseController::class, 'resolveShowcase'])->name('showcase.resolve');
-
-    // --- Same-URI routes after the resolver, kept only for route() URL generation ---
-    Route::get('/business/{company}', [CompanyController::class, 'show'])->name('intrapreneurs.show');
-    Route::get('/business/{business}', [BusinessController::class, 'show'])->name('businesses.show');
-});
+// --- Authentication routes ---
 
 require __DIR__.'/auth.php';
 
-// --- Catch-all user profile route: must stay last ---
+// --- Public parameterized routes (after fixed paths so /business/create and auth pages win; /{user} must stay last) ---
+
 Route::middleware(['throttle:showcase'])->group(function () {
+    // --- Venture showcase resolver, followed by same-URI routes kept only for route() URL generation ---
+    Route::get('/business/{slug}', [ShowcaseController::class, 'resolveShowcase'])->name('showcase.resolve');
+    Route::get('/business/{company}', [CompanyController::class, 'show'])->name('intrapreneurs.show');
+    Route::get('/business/{business}', [BusinessController::class, 'show'])->name('businesses.show');
+
+    // --- Catch-all user profile route: must stay last ---
     Route::get('/{user}', [UserProfileController::class, 'show'])->name('users.show');
 });
