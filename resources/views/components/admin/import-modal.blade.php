@@ -1,8 +1,7 @@
 {{-- --- Import dialog for an admin list (importDropzone Alpine component; opened through showImportModal) --- --}}
 @props(['title', 'action', 'inputId', 'nameId'])
 
-<div x-show="showImportModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="import-title" @keydown.escape.window="showImportModal = false">
-    <div class="modal-backdrop" @click="showImportModal = false"></div>
+<x-ui.modal open="showImportModal" aria-labelledby="import-title" class="z-50 flex items-center justify-center p-4">
 
     <div class="modal-panel" x-data="importDropzone(@js($inputId), @js($nameId))">
         <h2 id="import-title" class="card-title">{{ $title }}</h2>
@@ -24,4 +23,4 @@
             </x-forms.actions>
         </form>
     </div>
-</div>
+</x-ui.modal>

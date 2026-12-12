@@ -3,6 +3,7 @@
 use App\Models\Business;
 use App\Models\Company;
 use App\Models\User;
+use Illuminate\Support\Js;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 
@@ -243,13 +244,15 @@ test('the admin business page holds the status modal the rows open', function ()
     $html = $this->actingAs(User::factory()->admin()->create())->get(route('businesses.admin'))->getContent();
 
     expect($html)
-        ->toContain('<div id="statusModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-title">')
-        ->toContain('<form id="statusForm" method="POST" class="modal-panel space-y-5">')
+        ->toContain('x-show="showStatusModal" x-cloak role="dialog" aria-modal="true"')
+        ->toContain('id="statusModal"')
+        ->toContain('aria-labelledby="modal-title"')
+        ->toContain('<form id="statusForm" :action="review.url" method="POST" class="modal-panel space-y-5">')
         ->toContain('id="businessNameDisplay"')
-        ->toContain('<select name="status" id="statusSelect" data-status-select class="field-input">')
-        ->toContain('<div id="reasonField" class="hidden">')
-        ->toContain('<textarea name="rejection_reason" id="rejection_reason"')
-        ->and(substr_count($html, 'data-status-modal-close'))->toBe(2)
+        ->toContain('<select name="status" id="statusSelect" x-model="review.status" class="field-input">')
+        ->toContain('id="reasonField" x-show="'.Js::from(Business::APPROVAL_STATUSES_WITH_REASON).'.includes(review.status)"')
+        ->toContain('<textarea name="rejection_reason" id="rejection_reason" x-model="review.reason"')
+        ->and(substr_count($html, '@click="showStatusModal = false"'))->toBe(2)
         ->and(preg_match_all('/<option value="(\w+)">([^<]+)<\/option>/', substr($html, strpos($html, 'id="statusSelect"'), 600), $options))->toBe(4)
         ->and(array_combine($options[1], $options[2]))->toBe([
             'pending' => 'Pending approval',

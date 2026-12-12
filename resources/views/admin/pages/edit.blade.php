@@ -21,7 +21,7 @@
                         <div class="flex flex-wrap gap-2">
                             <button type="button" @click="moveUp(sIdx)" :disabled="sIdx === 0" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-up" aria-hidden="true"></i> Move up</button>
                             <button type="button" @click="moveDown(sIdx)" :disabled="sIdx === sections.length - 1" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-down" aria-hidden="true"></i> Move down</button>
-                            <button type="button" @click="removeSection(sIdx)" class="btn btn-danger-outline btn-sm">Remove</button>
+                            <button type="button" data-confirm="Remove this section?" @click="removeSection(sIdx, $el)" class="btn btn-danger-outline btn-sm">Remove</button>
                         </div>
                     </div>
 
