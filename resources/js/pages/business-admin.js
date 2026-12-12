@@ -7,17 +7,9 @@ import { readJsonOrThrow, sendJson } from '../lib/json-request';
 
 function businessAdminList() {
     return {
-        ...ajaxList({ container: 'businesses-admin-list-container', restoreOnBack: false }),
+        ...ajaxList({ restoreOnBack: false, keep: { type: 'viewType' } }),
         showImportModal: false,
         viewType: '',
-        resetFilters() {
-            const currentType = this.viewType;
-            this.$refs.filterForm.reset();
-            this.$refs.filterForm.querySelectorAll('input, select').forEach((el) => (el.value = ''));
-            const typeInput = this.$refs.filterForm.querySelector('[name=type]');
-            if (typeInput) typeInput.value = currentType;
-            this.updateList();
-        },
         switchType(type) {
             this.viewType = type;
             const typeInput = this.$refs.filterForm.querySelector('[name=type]');

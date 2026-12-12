@@ -6,10 +6,6 @@ import ajaxList from '../lib/ajax-list';
 import showFeatured from '../lib/featured-button';
 import { readJsonOrThrow, sendJson } from '../lib/json-request';
 
-function testimonyAdminList() {
-    return ajaxList({ container: 'testimonies-list-container' });
-}
-
 function toggleFeatured(url, buttonElement) {
     if (buttonElement.disabled) return;
     buttonElement.disabled = true;
@@ -60,4 +56,4 @@ document.addEventListener('click', (event) => {
     }
 });
 
-window.Alpine.data('testimonyAdminList', testimonyAdminList);
+window.Alpine.data('testimonyAdminList', ajaxList);

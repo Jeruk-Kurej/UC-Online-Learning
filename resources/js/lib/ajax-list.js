@@ -1,8 +1,14 @@
 // --- Filterable list that reloads its results over AJAX ---
-// Spread into a page's Alpine data: { ...ajaxList({ container: 'users-list-container' }), ...page specifics }.
-// The filters form is x-ref="filterForm"; the server answers X-Requested-With requests with the list partial.
 
-export default function ajaxList({ container, loadingKey = 'isSubmitting', restoreOnBack = true }) {
+export default function ajaxList({
+    loadingKey = 'isSubmitting',
+    restoreOnBack = true,
+    scrollOnPage = true,
+    resetForm = true,
+    clearFields = 'input, select',
+    keep = {},
+    clearState = [],
+} = {}) {
     return {
         [loadingKey]: false,
         debounceTimer: null,
@@ -13,6 +19,10 @@ export default function ajaxList({ container, loadingKey = 'isSubmitting', resto
                     this.updateList(window.location.href, false);
                 });
             }
+        },
+
+        paginate(url) {
+            this.updateList(url, true, scrollOnPage);
         },
 
         updateList(url = null, pushState = true, shouldScroll = false) {
@@ -39,7 +49,7 @@ export default function ajaxList({ container, loadingKey = 'isSubmitting', resto
                     return res.text();
                 })
                 .then((html) => {
-                    const list = document.getElementById(container);
+                    const list = this.$refs.container;
                     if (list) {
                         list.innerHTML = html;
                     }
@@ -61,8 +71,12 @@ export default function ajaxList({ container, loadingKey = 'isSubmitting', resto
         },
 
         resetFilters() {
-            this.$refs.filterForm.reset();
-            this.$refs.filterForm.querySelectorAll('input, select').forEach((el) => (el.value = ''));
+            const form = this.$refs.filterForm;
+            for (const key of clearState) this[key] = '';
+            if (resetForm) form.reset();
+            form.querySelectorAll(clearFields).forEach((field) => {
+                field.value = Object.hasOwn(keep, field.name) ? this[keep[field.name]] : '';
+            });
             this.updateList();
         },
     };

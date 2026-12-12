@@ -7,7 +7,12 @@ import ajaxList from '../lib/ajax-list';
 
 function businessDirectory(state) {
     return {
-        ...ajaxList({ container: 'businesses-list-container', loadingKey: 'isLoading' }),
+        ...ajaxList({
+            loadingKey: 'isLoading',
+            resetForm: false,
+            clearFields: 'input[type=search], input[type=text], select',
+            clearState: ['selectedProvince', 'selectedCity'],
+        }),
         viewType: state.viewType,
         isPending: state.isPending,
         availableCities: state.availableCities,
@@ -31,13 +36,6 @@ function businessDirectory(state) {
             this.viewType = type;
             this.isPending = pending;
             this.updateList(url);
-        },
-        resetFilters() {
-            this.selectedProvince = '';
-            this.selectedCity = '';
-            const form = this.$refs.filterForm;
-            form.querySelectorAll('input[type=search], input[type=text], select').forEach((el) => (el.value = ''));
-            this.updateList();
         },
     };
 }

@@ -141,31 +141,30 @@ test('the list pages carry the marker, Alpine component, filter form and paginat
     $directory = $this->get(route('businesses.index'))->getContent();
     expect($directory)
         ->toContain('<div data-business-directory x-data="businessDirectory(')
-        ->toContain('@ajax-pagination.window="updateList($event.detail.url, true, true)"')
-        ->toContain('<form x-ref="filterForm" action="'.route('businesses.index').'" method="GET" @submit.prevent="updateList()">')
+        ->toContain('<form x-ref="filterForm" action="'.route('businesses.index').'" method="GET" class="" @submit.prevent="updateList()" @ajax-pagination.window="paginate($event.detail.url)">')
         ->toContain('<input type="hidden" name="view" :value="viewType">')
-        ->toContain('<div id="businesses-list-container" class="min-h-[24rem] transition-opacity" :class="{ \'pointer-events-none opacity-60\': isLoading }" aria-live="polite">')
+        ->toContain('<div id="businesses-list-container" x-ref="container" class="min-h-[24rem] transition-opacity" :class="{ \'pointer-events-none opacity-60\': isLoading }" aria-live="polite">')
         ->toContain('<a href="'.route('businesses.index', ['view' => 'entrepreneur']).'" @click.prevent="updateType(\'entrepreneur\', $el.href)"')
         ->toContain('<a href="'.route('businesses.index', ['view' => 'intrapreneur']).'" @click.prevent="updateType(\'intrapreneur\', $el.href)"');
 
     $this->actingAs(User::factory()->admin()->create());
 
     expect($this->get(route('users.index'))->getContent())
-        ->toContain('<div data-user-admin data-stats-url="/admin/users/stats" @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" x-data="userAdminList" @ajax-pagination.window="updateList($event.detail.url)">')
-        ->toContain('<form x-ref="filterForm" action="'.route('users.index').'" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()">')
-        ->toContain('<div id="users-list-container" :class="{ \'pointer-events-none opacity-50\': isSubmitting }" aria-live="polite">');
+        ->toContain('<div data-user-admin data-stats-url="/admin/users/stats" @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" x-data="userAdminList">')
+        ->toContain('<form x-ref="filterForm" action="'.route('users.index').'" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()" @ajax-pagination.window="paginate($event.detail.url)">')
+        ->toContain('<div id="users-list-container" x-ref="container" :class="{ \'pointer-events-none opacity-50\': isSubmitting }" aria-live="polite">');
 
     expect($this->get(route('businesses.admin', ['type' => 'intrapreneur']))->getContent())
-        ->toContain('<div data-business-admin @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" data-view-type="intrapreneur" x-data="businessAdminList" x-init="viewType = $el.dataset.viewType || \'entrepreneur\'" @ajax-pagination.window="updateList($event.detail.url, true, true)">')
-        ->toContain('<form x-ref="filterForm" action="'.route('businesses.admin').'" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()">')
-        ->toContain('<div id="businesses-admin-list-container" :class="{ \'pointer-events-none opacity-50\': isSubmitting }" aria-live="polite">');
+        ->toContain('<div data-business-admin @start-import.window="showImportModal = false" @close-import-modal.window="showImportModal = false" data-view-type="intrapreneur" x-data="businessAdminList" x-init="viewType = $el.dataset.viewType || \'entrepreneur\'">')
+        ->toContain('<form x-ref="filterForm" action="'.route('businesses.admin').'" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()" @ajax-pagination.window="paginate($event.detail.url)">')
+        ->toContain('<div id="businesses-admin-list-container" x-ref="container" :class="{ \'pointer-events-none opacity-50\': isSubmitting }" aria-live="polite">');
 
     expect($this->get(route('businesses.admin', ['type' => 'anything']))->getContent())->toContain('data-view-type="entrepreneur"');
 
     expect($this->get(route('uc-testimonies.admin'))->getContent())
-        ->toContain('<div data-testimony-admin x-data="testimonyAdminList" @ajax-pagination.window="updateList($event.detail.url, true, true)">')
-        ->toContain('<form x-ref="filterForm" action="'.route('uc-testimonies.admin').'" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()">')
-        ->toContain('<div id="testimonies-list-container" :class="{ \'pointer-events-none opacity-50\': isSubmitting }" aria-live="polite">');
+        ->toContain('<div data-testimony-admin x-data="testimonyAdminList">')
+        ->toContain('<form x-ref="filterForm" action="'.route('uc-testimonies.admin').'" method="GET" class="card mb-6 space-y-3" @submit.prevent="updateList()" @ajax-pagination.window="paginate($event.detail.url)">')
+        ->toContain('<div id="testimonies-list-container" x-ref="container" :class="{ \'pointer-events-none opacity-50\': isSubmitting }" aria-live="polite">');
 });
 
 // --- Pagination inside the partials ---
