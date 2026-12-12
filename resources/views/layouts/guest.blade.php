@@ -18,7 +18,7 @@
             {{ $slot }}
         </main>
 
-        <x-flash.guest-toasts />
+        <x-flash.toast-stack guest />
 
         <p class="mt-6 text-sm text-gray-600">&copy; {{ date('Y') }} Universitas Ciputra Online Learning</p>
     </div>
