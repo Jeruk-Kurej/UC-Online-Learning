@@ -232,6 +232,17 @@ test('only the business rows carry the featured form class the admin script inte
         ->and($profiles)->not->toContain('toggle-featured-form');
 });
 
+test('the testimony partial keeps its standalone featured button and relative toggle URL', function () {
+    $user = User::factory()->create(['testimony' => 'Example', 'is_visible' => false]);
+    $html = $this->actingAs(User::factory()->admin()->create())->get(route('uc-testimonies.admin'), lstXhr())->getContent();
+
+    expect($html)->toContain('<button type="button" data-featured-button')
+        ->toContain('data-testimony-featured-toggle="'.route('uc-testimonies.toggle-featured', $user, false).'"')
+        ->toContain('data-user-id="'.$user->id.'"')
+        ->toContain('disabled')
+        ->not->toContain('<form');
+});
+
 test('the testimony admin page carries the counter ids its script updates', function () {
     $html = $this->actingAs(User::factory()->admin()->create())->get(route('uc-testimonies.admin'))->getContent();
 

@@ -13,7 +13,7 @@
             <blockquote class="flex-1 text-base text-gray-800">&ldquo;{{ Str::limit($user->testimony, 200) }}&rdquo;</blockquote>
 
             <div class="border-t border-line pt-4">
-                <x-admin.featured-button type="button" :visible="$user->is_visible" :featured="$user->is_featured_testimony" data-user-id="{{ $user->id }}" data-testimony-featured-toggle="{{ route('uc-testimonies.toggle-featured', $user, false) }}" />
+                <x-admin.featured-toggle button-only :visible="$user->is_visible" :featured="$user->is_featured_testimony" data-user-id="{{ $user->id }}" :action="route('uc-testimonies.toggle-featured', $user, false)" />
             </div>
         </article>
     @empty

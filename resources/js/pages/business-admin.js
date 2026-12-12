@@ -2,8 +2,8 @@
 // Imported by app.js on pages with [data-business-admin]; Alpine starts after this module has run.
 
 import ajaxList from '../lib/ajax-list';
-import showFeatured from '../lib/featured-button';
-import { readJsonOrThrow, sendJson } from '../lib/json-request';
+import { submitToggle } from '../lib/row-toggle';
+import showToast from '../lib/show-toast';
 
 function businessAdminList() {
     return {
@@ -30,39 +30,23 @@ function businessAdminList() {
     };
 }
 
-// --- Featured toggle over AJAX: one request at a time per button, the new state comes from the server ---
-function notify(message, type) {
-    window.dispatchEvent(new CustomEvent('notify', { detail: { message, type } }));
-}
+// --- Featured toggle ---
 
-document.addEventListener('submit', function (e) {
-    const form = e.target;
-    if (!form || !form.classList.contains('toggle-featured-form')) return;
-    e.preventDefault();
+const businessToggle = {
+    counter: { selector: '.featured-count', fallback: 0 },
+    notify: showToast,
+    onError(error) {
+        showToast(error?.message || 'The change could not be saved. Check your connection and try again.', 'error');
+    },
+};
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!form.classList.contains('toggle-featured-form')) return;
+    event.preventDefault();
 
     const button = form.querySelector('button');
-    if (!button || button.disabled) return;
-    button.disabled = true;
-
-    sendJson(form.action, 'POST', undefined, { 'X-Requested-With': 'XMLHttpRequest' })
-        .then(readJsonOrThrow)
-        .then((data) => {
-            showFeatured(button, data.is_featured);
-
-            const countEl = document.querySelector('.featured-count');
-            if (countEl) {
-                const currentCount = parseInt(countEl.textContent, 10) || 0;
-                countEl.textContent = data.is_featured ? currentCount + 1 : Math.max(0, currentCount - 1);
-            }
-
-            notify(data.message, 'success');
-        })
-        .catch((error) => {
-            notify(error?.message || 'The change could not be saved. Check your connection and try again.', 'error');
-        })
-        .finally(() => {
-            button.disabled = false;
-        });
+    if (button) submitToggle(button, form.action, businessToggle);
 });
 
 window.Alpine.data('businessAdminList', businessAdminList);
