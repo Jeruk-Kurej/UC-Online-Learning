@@ -117,6 +117,39 @@ test('the regencies endpoint answers an empty list for an unknown, empty, listed
     }
 });
 
+test('the regencies endpoint orders the cities by name, not by id', function () {
+    $w = regWorld();
+    DB::table('regencies')->insert(['id' => '5172', 'province_id' => '51', 'name' => 'KABUPATEN BADUNG']);
+
+    $response = $this->actingAs($w['owner'])->get('/api/regencies?province_id=51')->assertOk();
+
+    expect($response->getContent())->toBe('[{"id":5172,"name":"Kabupaten Badung"},{"id":5171,"name":"Kota Denpasar"}]');
+});
+
+test('the regencies endpoint escapes non-ASCII letters and slashes in the JSON body and keeps quotes, ampersands and tags as they are', function () {
+    $w = regWorld();
+    DB::table('regencies')->insert(['id' => '5301', 'province_id' => '53', 'name' => "KOTA İNDAH D'ARC & \"CO\" <B> / X"]);
+
+    $response = $this->actingAs($w['owner'])->get('/api/regencies?province_id=53')->assertOk();
+
+    expect($response->getContent())->toBe('[{"id":5301,"name":"Kota \u0130ndah D\'arc & \"Co\" <B> \/ X"}]');
+});
+
+test('the regencies endpoint does not query the regencies when no province is sent', function () {
+    $w = regWorld();
+    $this->actingAs($w['owner']);
+
+    foreach (['', '?province_id=', '?province_id[]=35', '?province=35'] as $query) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get('/api/regencies'.$query)->assertOk();
+        $regencyQueries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql) => str_contains($sql, 'regencies'));
+        DB::disableQueryLog();
+
+        expect($regencyQueries->all())->toBe([]);
+    }
+});
+
 test('the regencies endpoint answers admins the same as students', function () {
     $w = regWorld();
 
@@ -170,6 +203,23 @@ test('the create forms render province options by id with ucwords labels and a d
     }
 });
 
+test('the create forms select nothing and list no city even when the student already has a business and a work profile with a region', function () {
+    $w = regWorld();
+    regBusiness($w, ['province' => 'JAWA TIMUR', 'city' => 'KOTA SURABAYA']);
+    regCompany($w, ['province' => 'Jawa Timur', 'city' => 'Kota Surabaya']);
+
+    foreach ([$w['owner'], $w['admin']] as $actor) {
+        foreach ([route('businesses.create'), route('intrapreneurs.create')] as $url) {
+            $response = $this->actingAs($actor)->get($url)->assertOk();
+
+            expect($response->viewData('selectedProvinceId'))->toBeNull()
+                ->and($response->viewData('availableCities')->all())->toBe([])
+                ->and($response->viewData('selectedCityId'))->toBeNull()
+                ->and(preg_match('/<option value="\d+" selected>/', regRegionSelects($response->getContent())))->toBe(0);
+        }
+    }
+});
+
 test('the admin user forms receive the provinces sorted by name with only id and name', function () {
     $w = regWorld();
     withSqliteRegexp();
@@ -218,6 +268,33 @@ test('the work profile edit form selects the saved province and city whatever th
                 ->and($response->viewData('selectedCityId'))->toBe('7472')
                 ->and($response->viewData('availableCities')->pluck('name', 'id')->all())->toBe([7401 => 'KABUPATEN BUTON', 7472 => 'KOTA BAU-BAU']);
         }
+    }
+});
+
+test('the edit forms receive every province sorted by name, like the create forms', function () {
+    $w = regWorld();
+    $business = regBusiness($w, ['province' => 'JAWA TIMUR', 'city' => 'KOTA MALANG']);
+    $company = regCompany($w, ['province' => 'Jawa Timur', 'city' => 'Kota Malang']);
+
+    foreach ([route('businesses.edit', $business), route('intrapreneurs.edit', $company)] as $url) {
+        $response = $this->actingAs($w['owner'])->get($url)->assertOk();
+
+        expect($response->viewData('provinces')->pluck('name')->all())->toBe(['BALI', 'EMPTY PROVINCE', 'JAWA TIMUR', 'NUSA TENGGARA-TIMUR', 'SULAWESI TENGGARA'])
+            ->and($response->viewData('selectedCityId'))->toBe('3573');
+    }
+});
+
+test('the edit forms order the cities of the saved province by name, not by id', function () {
+    $w = regWorld();
+    DB::table('regencies')->insert(['id' => '5172', 'province_id' => '51', 'name' => 'KABUPATEN BADUNG']);
+    $business = regBusiness($w, ['province' => 'BALI', 'city' => 'KOTA DENPASAR']);
+    $company = regCompany($w, ['province' => 'Bali', 'city' => 'Kota Denpasar']);
+
+    foreach ([route('businesses.edit', $business), route('intrapreneurs.edit', $company)] as $url) {
+        $response = $this->actingAs($w['owner'])->get($url)->assertOk();
+
+        expect($response->viewData('availableCities')->pluck('name', 'id')->all())->toBe([5172 => 'KABUPATEN BADUNG', 5171 => 'KOTA DENPASAR'])
+            ->and($response->viewData('selectedCityId'))->toBe('5171');
     }
 });
 
