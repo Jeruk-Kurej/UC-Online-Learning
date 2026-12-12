@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 abstract class Controller
 {
@@ -30,6 +33,33 @@ abstract class Controller
     protected function textInputs(Request $request, array $keys): array
     {
         return collect($keys)->mapWithKeys(fn (string $key) => [$key => $this->textInput($request, $key)])->all();
+    }
+
+    // --- Replies ---
+
+    /**
+     * JSON for the pages' fetch calls, a redirect back with a flash message otherwise. Pages refuse in their own way: the
+     * JSON status of a refusal, and whether its message goes to the error bag under a field or to the "error" flash.
+     */
+    protected function reply(Request $request, string $message, bool $success = true, array $data = [], int $failureStatus = 422, ?string $errorField = null): RedirectResponse|JsonResponse
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            return new JsonResponse(['success' => $success, 'message' => $message] + $data, $success ? 200 : $failureStatus);
+        }
+
+        if ($success) {
+            return back()->with('success', $message);
+        }
+
+        return $errorField ? back()->withErrors([$errorField => $message]) : back()->with('error', $message);
+    }
+
+    /**
+     * The rows of a filtered list, for its fetch call; Vary keeps browsers from serving the partial as the full page.
+     */
+    protected function listPartial(string $view, array $data): Response
+    {
+        return response()->view($view, $data)->header('Vary', 'X-Requested-With');
     }
 
     // --- Current user ---

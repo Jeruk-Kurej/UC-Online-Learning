@@ -589,6 +589,39 @@ test('deleting the last achievement empties the column; a form delete goes back 
     expect($other->fresh()->getRawOriginal('achievement'))->toBe('- Two');
 });
 
+test('a stale achievement delete answers 200 with the exact refusal json, success and message first, also to a request that only says it is ajax', function () {
+    $w = venWorld();
+    $company = Company::factory()->for($w['owner'])->approved()->create(['name' => 'PT Sinar', 'achievement' => "- One\n- Two"]);
+    $url = route('intrapreneurs.delete_achievement', $company);
+    $body = '{"success":false,"message":"This list changed in the meantime. Nothing was deleted; check the list and try again.","achievements":["One","Two"]}';
+
+    expect($this->actingAs($w['owner'])->deleteJson($url, ['index' => 5])->assertStatus(200)->getContent())->toBe($body)
+        ->and($this->actingAs($w['owner'])->delete($url, ['index' => 0, 'text' => 'Gone'], ['X-Requested-With' => 'XMLHttpRequest'])->assertStatus(200)->getContent())->toBe($body)
+        ->and($this->actingAs($w['owner'])->deleteJson($url, ['index' => 0])->assertStatus(200)->getContent())
+        ->toBe('{"success":true,"message":"Achievement deleted successfully!","achievements":["Two"]}');
+});
+
+test('a stale achievement delete through the form goes back with the exact error flash, no error bag and no old input', function () {
+    $w = venWorld();
+    $company = Company::factory()->for($w['owner'])->approved()->create(['name' => 'PT Sinar', 'achievement' => '- One']);
+
+    $this->actingAs($w['owner'])->from('/business/'.$company->slug)
+        ->delete(route('intrapreneurs.delete_achievement', $company), ['index' => 3, 'text' => 'One'])
+        ->assertStatus(302)
+        ->assertRedirect('/business/'.$company->slug)
+        ->assertSessionHas('error', 'This list changed in the meantime. Nothing was deleted; check the list and try again.')
+        ->assertSessionHasNoErrors()
+        ->assertSessionMissing('success')
+        ->assertSessionMissing('_old_input');
+
+    $this->actingAs($w['owner'])->from('/business/'.$company->slug)
+        ->delete(route('intrapreneurs.delete_achievement', $company), ['index' => 0, 'text' => 'One'])
+        ->assertSessionHas('success', 'Achievement deleted successfully!')
+        ->assertSessionMissing('error')
+        ->assertSessionMissing('_old_input');
+    expect($company->fresh()->getRawOriginal('achievement'))->toBeNull();
+});
+
 test('an achievement delete needs a whole index of zero or more', function () {
     $w = venWorld();
     $company = Company::factory()->for($w['owner'])->approved()->create(['name' => 'PT Sinar', 'achievement' => '- One']);

@@ -53,9 +53,7 @@ class UserController extends Controller
         $hasActiveFilters = $request->anyFilled(['search', 'sort_name', 'sort_year', 'student_status', 'major', 'year_of_enrollment']);
 
         if ($request->ajax()) {
-            return response()
-                ->view('users.partials.list', compact('users', 'hasActiveFilters'))
-                ->header('Vary', 'X-Requested-With');
+            return $this->listPartial('users.partials.list', compact('users', 'hasActiveFilters'));
         }
 
         ['total' => $totalUsers, 'entrepreneurs' => $totalEntrepreneurs, 'intrapreneurs' => $totalIntrapreneurs, 'alumni' => $totalAlumni] = $this->userCounts();
@@ -200,11 +198,7 @@ class UserController extends Controller
     public function toggleFeatured(Request $request, User $user)
     {
         if (! $user->is_visible && ! $user->is_featured) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return new JsonResponse(['success' => false, 'message' => 'Cannot feature an inactive user. Please activate the user first.'], 422);
-            }
-
-            return back()->with('error', 'Cannot feature an inactive user. Please activate the user first.');
+            return $this->reply($request, 'Cannot feature an inactive user. Please activate the user first.', false);
         }
 
         $user->is_featured = ! $user->is_featured;
@@ -212,15 +206,7 @@ class UserController extends Controller
 
         $status = $user->is_featured ? 'added to' : 'removed from';
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => true,
-                'is_featured' => $user->is_featured,
-                'message' => "User '{$user->name}' has been {$status} featured list.",
-            ]);
-        }
-
-        return back()->with('success', "User '{$user->name}' has been {$status} featured list.");
+        return $this->reply($request, "User '{$user->name}' has been {$status} featured list.", data: ['is_featured' => $user->is_featured]);
     }
 
     public function toggleStatus(Request $request, User $user)
@@ -243,16 +229,7 @@ class UserController extends Controller
 
         $status = $user->is_visible ? 'activated' : 'deactivated';
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => true,
-                'is_visible' => $user->is_visible,
-                'is_featured' => $user->is_featured,
-                'message' => "User '{$user->name}' has been {$status} successfully.",
-            ]);
-        }
-
-        return back()->with('success', "User '{$user->name}' has been {$status} successfully.");
+        return $this->reply($request, "User '{$user->name}' has been {$status} successfully.", data: ['is_visible' => $user->is_visible, 'is_featured' => $user->is_featured]);
     }
 
     public function import(Request $request)

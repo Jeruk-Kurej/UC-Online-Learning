@@ -76,14 +76,6 @@ class CompanyAchievementController extends Controller
 
         $message = $found ? 'Achievement deleted successfully!' : 'This list changed in the meantime. Nothing was deleted; check the list and try again.';
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => $found,
-                'message' => $message,
-                'achievements' => $company->achievements_list ?? [],
-            ]);
-        }
-
-        return back()->with($found ? 'success' : 'error', $message);
+        return $this->reply($request, $message, $found, ['achievements' => $company->achievements_list], failureStatus: 200);
     }
 }

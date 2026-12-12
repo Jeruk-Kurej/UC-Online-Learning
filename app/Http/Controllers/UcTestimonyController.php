@@ -41,9 +41,7 @@ class UcTestimonyController extends Controller
         $featuredTestimonies = User::withTestimony()->where('is_featured_testimony', true)->count();
 
         if ($request->ajax()) {
-            return response()
-                ->view('uc-testimonies.partials.list', compact('users', 'search'))
-                ->header('Vary', 'X-Requested-With');
+            return $this->listPartial('uc-testimonies.partials.list', compact('users', 'search'));
         }
 
         return view('uc-testimonies.admin', [

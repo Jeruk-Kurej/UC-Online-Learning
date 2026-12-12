@@ -60,6 +60,35 @@ test('the business featured toggle without javascript refuses an unapproved busi
         ->assertSessionMissing('success');
 });
 
+test('the business featured toggle writes success and message before is_featured in the raw json body', function () {
+    $admin = User::factory()->admin()->create();
+    $business = Business::factory()->approved()->create(['name' => 'Kopi Senja']);
+    $pending = Business::factory()->create(['name' => 'Kopi Pagi', 'approval_status' => 'pending']);
+
+    expect($this->actingAs($admin)->postJson(route('businesses.toggle-featured', $business))->getContent())
+        ->toBe('{"success":true,"message":"\"Kopi Senja\" is now featured.","is_featured":true}')
+        ->and($this->actingAs($admin)->postJson(route('businesses.toggle-featured', $pending))->getContent())
+        ->toBe('{"success":false,"message":"Only approved businesses can be featured."}');
+});
+
+test('the business featured toggle without javascript puts a refusal only in the approval error bag and flashes no old input', function () {
+    $admin = User::factory()->admin()->create();
+    $business = Business::factory()->approved()->create(['name' => 'Kopi Senja']);
+    $pending = Business::factory()->create(['name' => 'Kopi Pagi', 'approval_status' => 'pending']);
+
+    $this->actingAs($admin)->from('/admin/business')
+        ->post(route('businesses.toggle-featured', $pending))
+        ->assertSessionHasErrors(['approval' => 'Only approved businesses can be featured.'])
+        ->assertSessionMissing('error')
+        ->assertSessionMissing('_old_input');
+
+    $this->actingAs($admin)->from('/admin/business')
+        ->post(route('businesses.toggle-featured', $business))
+        ->assertSessionHas('success')
+        ->assertSessionMissing('error')
+        ->assertSessionMissing('_old_input');
+});
+
 test('the business featured toggle only checks approval, so a hidden approved business or one of a hidden owner can be featured', function () {
     $admin = User::factory()->admin()->create();
     $hiddenBusiness = Business::factory()->approved()->create(['name' => 'Hidden Venture', 'is_visible' => false]);

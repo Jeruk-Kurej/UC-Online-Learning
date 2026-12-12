@@ -39,9 +39,7 @@ class BusinessController extends Controller
         if ($request->ajax()) {
             Category::attachTo($businesses->getCollection());
 
-            return response()
-                ->view('businesses.partials.list', compact('businesses', 'viewType'))
-                ->header('Vary', 'X-Requested-With');
+            return $this->listPartial('businesses.partials.list', compact('businesses', 'viewType'));
         }
 
         $categories = Category::all();

@@ -76,6 +76,35 @@ test('without the header each list answers the full page, with the same partial 
         ->and(strpos($html, $fragment))->toBeGreaterThan(strpos($html, 'id="'.$container.'"'));
 })->with('lst lists');
 
+test('each list partial keeps the private no-cache header of the full page, so no shared cache stores it', function (string $route, array $query, bool $asAdmin) {
+    withSqliteRegexp();
+    if ($asAdmin) {
+        $this->actingAs(User::factory()->admin()->create());
+    }
+
+    $partial = $this->get(route($route, $query), lstXhr())->assertOk();
+    $page = $this->get(route($route, $query))->assertOk();
+
+    expect($partial->headers->get('Cache-Control'))->toBe('no-cache, private')
+        ->and($partial->headers->get('Cache-Control'))->toBe($page->headers->get('Cache-Control'))
+        ->and($partial->headers->get('Expires'))->toBeNull();
+})->with('lst lists');
+
+test('the directory partial draws each card for the kind of list it was asked for', function () {
+    $owner = User::factory()->create(['name' => 'Owner Person']);
+    Business::factory()->for($owner)->approved()->create(['name' => 'Kopi Senja', 'city' => 'Surabaya']);
+    Company::factory()->for($owner)->approved()->create(['name' => 'PT Sinar', 'position' => 'Lead Engineer', 'job_description' => 'Builds the payments platform.']);
+
+    $ventures = $this->get(route('businesses.index'), lstXhr())->assertViewIs('businesses.partials.list')->getContent();
+    $profiles = $this->get(route('businesses.index', ['view' => 'intrapreneur']), lstXhr())->assertViewIs('businesses.partials.list')->getContent();
+
+    expect($ventures)->toContain('<i class="bi bi-geo-alt" aria-hidden="true"></i> Surabaya')
+        ->not->toContain('bi-person-badge')
+        ->and($profiles)->toContain('<i class="bi bi-person-badge" aria-hidden="true"></i> Lead Engineer')
+        ->toContain('Builds the payments platform.')
+        ->not->toContain('bi-geo-alt');
+});
+
 test('a json request without X-Requested-With still gets the full html page, not the partial', function () {
     withSqliteRegexp();
 
