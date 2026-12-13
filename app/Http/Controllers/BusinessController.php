@@ -27,7 +27,7 @@ class BusinessController extends Controller
 
     public function show(Business $business): View
     {
-        $business->load(['user', 'category', 'products', 'legalDocuments', 'certifications', 'members']);
+        $business->load(['user', 'category', 'products', 'members']);
 
         [$canManage, $showReviewNotice] = $this->ventureAccess($business);
 
@@ -46,8 +46,6 @@ class BusinessController extends Controller
     public function edit(Business $business): View
     {
         $this->authorize('update', $business);
-
-        $business->load(['user', 'category', 'products', 'members', 'legalDocuments', 'certifications']);
 
         return $this->form($business);
     }
