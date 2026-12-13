@@ -226,11 +226,10 @@ class Business extends Model
 
     public function whatsappLinkFor(Product $offering): ?string
     {
-        $phone = $this->whatsapp ?: ($this->public_owner->whatsapp ?? null);
-        $digits = $phone ? preg_replace('/[^0-9]/', '', $phone) : null;
+        $link = $this->whatsapp ? $this->whatsapp_link : $this->public_owner?->whatsapp_link;
 
-        return $digits
-            ? 'https://wa.me/'.$digits.'?text='.urlencode('Hi, I am interested in your '.$offering->type.': "'.$offering->name.'" listed on UC Online Learning.')
+        return $link
+            ? $link.'?text='.urlencode('Hi, I am interested in your '.$offering->type.': "'.$offering->name.'" listed on UC Online Learning.')
             : null;
     }
 
