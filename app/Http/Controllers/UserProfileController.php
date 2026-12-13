@@ -23,8 +23,8 @@ class UserProfileController extends Controller
 
         // --- The lists show what the public may open: approved and visible ventures only ---
         $user->load([
-            'businesses' => fn ($query) => $query->visible()->with('category'),
-            'memberOfBusinesses' => fn ($query) => $query->visible()->where('businesses.user_id', '!=', $user->id)->with('category'),
+            'businesses' => fn ($query) => $query->visible()->with(['category', 'products']),
+            'memberOfBusinesses' => fn ($query) => $query->visible()->where('businesses.user_id', '!=', $user->id)->with(['category', 'products']),
             'skills',
             'companies' => fn ($query) => $query->visible()->with('category'),
         ]);

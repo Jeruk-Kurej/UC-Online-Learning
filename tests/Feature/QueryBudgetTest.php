@@ -81,3 +81,15 @@ test('the inbox runs the same number of queries for three messages and connectio
 
     expect($inbox(12))->toBe($inbox(3));
 });
+
+test('a profile runs as many queries with three businesses as with one', function () {
+    $owner = User::factory()->create(['is_visible' => true]);
+    $add = fn (string $name) => Business::factory()->for($owner)->approved()->create(['name' => $name, 'category_id' => jasaCategory()->id]);
+
+    $add('First');
+    $one = queriesOf(route('users.show', $owner));
+    $add('Second');
+    $add('Third');
+
+    expect(queriesOf(route('users.show', $owner)))->toBe($one);
+});
