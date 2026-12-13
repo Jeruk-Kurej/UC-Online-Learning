@@ -24,7 +24,7 @@ abstract class BusinessFormRequest extends FormRequest
     /** Checks that run before the shared ones (editing checks the mode change). */
     protected function checkBeforeSharedRules($validator): void {}
 
-    // --- Form field names that differ from the column names (an empty field keeps its form name, which fill() ignores) ---
+    // --- Form field names that differ from the column names (map explicit nulls and leave omitted fields alone) ---
 
     private const COLUMNS = [
         'business_mode' => 'offering_type',
@@ -39,7 +39,7 @@ abstract class BusinessFormRequest extends FormRequest
         $data = $validated;
 
         foreach (self::COLUMNS as $field => $column) {
-            if (isset($validated[$field])) {
+            if (array_key_exists($field, $validated)) {
                 $data[$column] = $validated[$field];
                 unset($data[$field]);
             }
