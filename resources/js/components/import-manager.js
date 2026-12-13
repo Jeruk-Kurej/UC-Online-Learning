@@ -111,18 +111,15 @@ export default function sharedImportManager() {
                 return;
             }
 
-            let data;
             try {
-                data = JSON.parse(text);
+                const data = JSON.parse(text);
+                if (data.success && data.importId) {
+                    this.startProcessing(data);
+                } else {
+                    this.failUpload(data.message || 'Server error occurred during queue registration.');
+                }
             } catch (e) {
                 this.failUpload('Failed to parse upload response.');
-                return;
-            }
-
-            if (data.success && data.importId) {
-                this.startProcessing(data);
-            } else {
-                this.failUpload(data.message || 'Server error occurred during queue registration.');
             }
         },
 
