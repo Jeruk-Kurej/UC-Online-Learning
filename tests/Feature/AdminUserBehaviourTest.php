@@ -71,7 +71,7 @@ test('status, career, major and enrollment year filters; an unknown student stat
     $names = fn (string $query) => usrNames($this->actingAs($admin)->get(route('users.index').$query));
 
     expect($names(''))->toBe(['Three', 'Two', 'One'])
-        ->and($names('?student_status=alumni'))->toBe(['One'])
+        ->and($names('?student_status=alumni'))->toBe(['Two', 'One'])
         ->and($names('?student_status=active'))->toBe(['Three'])
         ->and($names('?student_status=student%20aktif'))->toBe(['Three', 'Two', 'One'])
         ->and($names('?current_status=entrepreneur'))->toBe(['One'])
@@ -167,7 +167,7 @@ test('an ajax list request answers only the rows, varies on the header and keeps
 
 // --- Admin list: counters ---
 
-test('the counters leave admins out, read the career in any case and count alumni by the exact status', function () {
+test('the counters leave admins out, read the career in any case and include legacy alumni', function () {
     $admin = usrAdmin();
     usrPerson('E1', ['current_status' => 'entrepreneur', 'is_featured' => true]);
     usrPerson('E2', ['current_status' => 'ENTREPRENEUR']);
@@ -176,11 +176,11 @@ test('the counters leave admins out, read the career in any case and count alumn
 
     $page = $this->actingAs($admin)->get(route('users.index'));
     expect(collect(['totalUsers', 'totalEntrepreneurs', 'totalIntrapreneurs', 'totalAlumni', 'featuredUserCount', 'featuredIntrapreneurCount', 'featuredEntrepreneurCount'])->map(fn ($key) => $page->viewData($key))->all())
-        ->toBe([4, 2, 1, 1, 3, 1, 1]);
+        ->toBe([4, 2, 1, 2, 3, 1, 1]);
 
     $stats = $this->actingAs($admin)->get(route('users.stats'))->assertOk();
     expect($stats->json())->toBe([
-        'total' => 4, 'entrepreneurs' => 2, 'intrapreneurs' => 1, 'alumni' => 1,
+        'total' => 4, 'entrepreneurs' => 2, 'intrapreneurs' => 1, 'alumni' => 2,
         'featured' => 3, 'featured_intrapreneurs' => 1, 'featured_entrepreneurs' => 1,
     ]);
 });
@@ -313,7 +313,7 @@ test('store checks the flags, the activity PDF size and the businesses to assign
     ]))->assertSessionHasNoErrors();
 });
 
-test('store writes empty fields as null, contact sharing and featured off, and admins as student aktif even when alumni is sent', function () {
+test('store writes empty fields as null, contact sharing and featured off, and admins as active even when alumni is sent', function () {
     $admin = usrAdmin();
 
     $this->actingAs($admin)->post(route('users.store'), usrPayload([
@@ -332,7 +332,7 @@ test('store writes empty fields as null, contact sharing and featured off, and a
 
     $this->actingAs($admin)->post(route('users.store'), usrPayload(['email' => 'boss@example.com', 'role' => 'admin', 'student_status' => 'alumni', 'show_contact_details' => 1]));
     $boss = User::where('email', 'boss@example.com')->firstOrFail();
-    expect($boss->student_status)->toBe('student aktif')
+    expect($boss->student_status)->toBe('active')
         ->and($boss->role)->toBe('admin')
         ->and($boss->show_contact_details)->toBeTrue();
 });
@@ -380,20 +380,44 @@ test('unsent optional profile fields are written as null on admin update', funct
         ->and($target->student_status)->toBe('alumni');
 });
 
-test('current behaviour: the edit form selects no student status for an imported value', function () {
+test('the admin form, badge and filter agree on stored student statuses', function ($stored, $value, $label) {
     $admin = usrAdmin();
-    $imported = usrPerson('Imported', ['student_status' => 'active']);
-    $formal = usrPerson('Formal', ['student_status' => 'alumni aktif']);
+    $user = usrPerson('Target', ['student_status' => $stored]);
+    $form = $this->actingAs($admin)->get(route('users.edit', $user))->assertOk();
+    preg_match('#<select name="student_status".*?</select>#s', $form->getContent(), $match);
 
-    $statusSelect = function (User $user) use ($admin) {
-        preg_match('#<select name="student_status".*?</select>#s', $this->actingAs($admin)->get(route('users.edit', $user))->assertOk()->getContent(), $match);
+    expect(substr_count($match[0], '<option'))->toBe(4)
+        ->and($match[0])->toMatch('#<option value="'.$value.'"\s+selected>'.$label.'</option>#')
+        ->and($user->display_status)->toBe($value === 'alumni' ? 'Alumni' : 'Student');
 
-        return $match[0];
-    };
+    $page = $this->get(route('users.index', ['student_status' => $value]))->assertOk();
+    expect(usrNames($page))->toBe(['Target']);
+    $page->assertSee('>'.$label.'</span>', false);
 
-    expect($statusSelect($imported))->not->toContain(' selected')->not->toContain('value="active"')
-        ->and($statusSelect($formal))->toMatch('#<option value="alumni aktif"\s+selected>#');
-});
+    $this->put(route('users.update', $user), usrPayload(['email' => $user->email, 'student_status' => $value]))
+        ->assertSessionHasNoErrors();
+    expect($user->refresh()->student_status)->toBe($value);
+})->with([
+    ['active', 'active', 'Student, active'],
+    ['student aktif', 'active', 'Student, active'],
+    ['inactive', 'inactive', 'Student, inactive'],
+    ['student non aktif', 'inactive', 'Student, inactive'],
+    ['cuti', 'cuti', 'Student, on leave'],
+    ['student cuti', 'cuti', 'Student, on leave'],
+    ['alumni', 'alumni', 'Alumni'],
+    ['alumni aktif', 'alumni', 'Alumni'],
+    ['alumni non aktif', 'alumni', 'Alumni'],
+    ['alumni cuti', 'alumni', 'Alumni'],
+]);
+
+test('admin user forms reject old and unknown student statuses', function ($status) {
+    $admin = usrAdmin();
+    $target = usrPerson('Target');
+    $payload = usrPayload(['student_status' => $status]);
+
+    $this->actingAs($admin)->post(route('users.store'), $payload)->assertSessionHasErrors('student_status');
+    $this->put(route('users.update', $target), $payload)->assertSessionHasErrors('student_status');
+})->with(['student aktif', 'alumni cuti', 'unknown']);
 
 test('edit offers only businesses owned by someone else; create offers every business', function () {
     $admin = usrAdmin();

@@ -97,7 +97,7 @@ test('an admin account is stored with the default student status, validation sti
     $w = userWorld();
 
     $this->actingAs($w['admin'])->post(route('users.store'), userPayload(['email' => 'boss@example.com', 'role' => 'admin', 'student_status' => null]));
-    expect(User::where('email', 'boss@example.com')->value('student_status'))->toBe('student aktif');
+    expect(User::where('email', 'boss@example.com')->value('student_status'))->toBe('active');
 
     $this->actingAs($w['admin'])->post(route('users.store'), userPayload(['email' => $w['student']->email, 'password_confirmation' => 'other']))
         ->assertSessionHasErrors(['email', 'password']);

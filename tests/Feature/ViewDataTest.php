@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\Message;
+use App\Models\Product;
 use App\Models\Province;
 use App\Models\User;
 
@@ -74,4 +75,40 @@ test('navigation link marks the active section', function () {
         ->toContain('class="bg-brand-50 font-medium text-brand-900 block rounded-md px-3 py-3 text-base"');
     expect((string) $this->blade('<x-nav.link look="dropdown" href="/inbox">Inbox</x-nav.link>'))
         ->toContain('class="block px-4 py-2.5 text-base text-gray-800 hover:bg-brand-50 hover:text-brand-900"');
+});
+
+test('WhatsApp links use the first number and preserve the displayed value', function ($number, $digits) {
+    $user = new User(['whatsapp' => $number]);
+    $business = new Business(['whatsapp' => $number]);
+    $link = 'https://wa.me/'.$digits;
+
+    expect($user->whatsapp_link)->toBe($link)
+        ->and($business->whatsapp_link)->toBe($link)
+        ->and($business->whatsappLinkFor(new Product))->toStartWith($link.'?text=')
+        ->and($user->whatsapp)->toBe($number)
+        ->and($business->whatsapp)->toBe($number);
+})->with([
+    ['(0812) 34.5-6 / 999', '628123456'],
+    ['812, 999', '62812'],
+    ['620812;999', '62812'],
+    ["0062812\n999", '62812'],
+    ['00651234', '651234'],
+    ['00812345', '812345'],
+    ['+81 2345', '812345'],
+    ['+65 1234', '651234'],
+    ['021234', '021234'],
+    ['+0812 345', '62812345'],
+    ['+62 0812 345', '62812345'],
+    ['Budi, 0812345', '62812345'],
+    ['- / 0812345', '62812345'],
+]);
+
+test('WhatsApp without digits has no link or contact button', function () {
+    $person = new User(['whatsapp' => 'none']);
+    $business = new Business(['whatsapp' => 'none']);
+
+    expect($person->whatsapp_link)->toBeNull()
+        ->and($business->whatsappLinkFor(new Product))->toBeNull();
+
+    $this->blade('<x-people.contact-links :person="$person" email="" />', compact('person'))->assertDontSee('WhatsApp');
 });

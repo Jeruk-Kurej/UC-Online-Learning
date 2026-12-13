@@ -172,7 +172,7 @@ test('connections hold accepted requests in either direction and show the other 
     $this->actingAs($w['alice'])->get(route('inbox.index'))
         ->assertOk()
         ->assertViewHas('connections', fn ($connections) => $connections->pluck('id')->sort()->values()->all() === [$sent->id, $received->id])
-        ->assertSee('wa.me/0812222', false)
+        ->assertSee('wa.me/62812222', false)
         ->assertSee(route('users.show', $w['bob']), false)->assertSee(route('users.show', $w['carol']), false);
 });
 
@@ -218,7 +218,7 @@ test('an invite shows accept and decline while pending, the connected line once 
     $collab->update(['status' => 'accepted']);
     $this->actingAs($w['bob'])->get(route('inbox.show', $message))
         ->assertSee('You are connected with Col Alice.')
-        ->assertSee('Message on WhatsApp')->assertSee('https://wa.me/0812111', false)
+        ->assertSee('Message on WhatsApp')->assertSee('https://wa.me/62812111', false)
         ->assertDontSee('Accept request');
 
     $collab->update(['status' => 'rejected']);

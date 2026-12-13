@@ -38,14 +38,14 @@
         @endif
     </dl>
 
-    @if ($business->website || $business->email || $business->instagram || $business->whatsapp)
+    @if ($business->website || $business->email || $business->instagram || $business->whatsapp_link)
         <div>
             <h3 class="mb-3 text-sm font-semibold text-gray-800">Contact</h3>
             <div class="space-y-2">
                 @if ($business->website)
                     <x-people.contact-link :href="$business->website_url" icon="bi-globe" label="Website" new-tab>{{ $business->website_label }}</x-people.contact-link>
                 @endif
-                @if ($business->whatsapp)
+                @if ($business->whatsapp_link)
                     <x-people.contact-link :href="$business->whatsapp_link" icon="bi-whatsapp" label="WhatsApp" new-tab>{{ $business->whatsapp }}</x-people.contact-link>
                 @endif
                 @foreach ($business->instagram_handles as $handle)

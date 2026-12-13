@@ -224,13 +224,16 @@ class Business extends Model
         return $this->website ? preg_replace('#^https?://#', '', $this->website) : null;
     }
 
-    public function whatsappLinkFor(Product $offering): ?string
-    {
-        $phone = $this->whatsapp ?: ($this->public_owner->whatsapp ?? null);
-        $digits = $phone ? preg_replace('/[^0-9]/', '', $phone) : null;
+    // --- Without a business number the owner's own number is used, for people who may see the owner's contact details ---
 
-        return $digits
-            ? 'https://wa.me/'.$digits.'?text='.urlencode('Hi, I am interested in your '.$offering->type.': "'.$offering->name.'" listed on UC Online Learning.')
+    public function whatsappLinkFor(Product $offering, ?User $viewer = null): ?string
+    {
+        $owner = $this->public_owner;
+        $link = $this->whatsapp_link
+            ?? (once(fn () => (bool) $owner?->contactsVisibleTo($viewer)) ? $owner->whatsapp_link : null);
+
+        return $link
+            ? $link.'?text='.urlencode('Hi, I am interested in your '.$offering->type.': "'.$offering->name.'" listed on UC Online Learning.')
             : null;
     }
 

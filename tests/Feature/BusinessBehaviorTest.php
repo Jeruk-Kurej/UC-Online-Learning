@@ -398,7 +398,7 @@ test('renaming a work profile regenerates its slug; strangers are refused', func
 
 test('business page data: offering mode, instagram handles and whatsapp links', function () {
     ['category' => $category, 'owner' => $owner, 'stranger' => $stranger] = businessWorld();
-    $owner->update(['whatsapp' => '+62 812-0000-1111']);
+    $owner->update(['whatsapp' => '+62 812-0000-1111', 'show_contact_details' => true]);
     $business = approvedBusiness($owner, $category, ['instagram' => '@first, second;@ ; 0', 'offering_type' => null]);
     $product = Product::create(['business_id' => $business->id, 'type' => 'product', 'name' => 'Kopi Susu']);
     $service = Product::create(['business_id' => $business->id, 'type' => 'service', 'name' => 'Catering']);
@@ -409,9 +409,39 @@ test('business page data: offering mode, instagram handles and whatsapp links', 
 
     $business->update(['whatsapp' => '0899', 'offering_type' => 'both']);
     expect($business->fresh()->offering_mode)->toBe('both')
-        ->and($business->fresh()->whatsappLinkFor($service))->toStartWith('https://wa.me/0899?text=Hi%2C+I+am+interested+in+your+service');
+        ->and($business->fresh()->whatsappLinkFor($service))->toStartWith('https://wa.me/62899?text=Hi%2C+I+am+interested+in+your+service');
 
     $collab = Collab::create(['sender_id' => $owner->id, 'recipient_id' => $stranger->id, 'status' => 'accepted']);
     expect($collab->partnerFor($owner)->id)->toBe($stranger->id)
         ->and($collab->partnerFor($stranger)->id)->toBe($owner->id);
 });
+
+test('business managers can clear contacts without losing omitted values', function ($role) {
+    $w = businessWorld();
+    $business = approvedBusiness($w['owner'], $w['category'], [
+        'phone_number' => '0311234', 'whatsapp' => '0812000', 'instagram' => '@warung',
+    ]);
+    $business->members()->attach($w['stranger']->id);
+    $payload = businessPayload($w['category'], ['user_id' => $w['owner']->id]);
+    unset($payload['phone'], $payload['whatsapp_number'], $payload['instagram_handle']);
+
+    $this->actingAs($w[$role])->put(route('businesses.update', $business), $payload)->assertSessionHasNoErrors();
+    expect($business->refresh()->only('phone_number', 'whatsapp', 'instagram'))
+        ->toBe(['phone_number' => '0311234', 'whatsapp' => '0812000', 'instagram' => '@warung']);
+
+    $this->put(route('businesses.update', $business), $payload + [
+        'phone' => '', 'whatsapp_number' => '', 'instagram_handle' => '',
+    ])->assertSessionHasNoErrors();
+    expect($business->refresh()->only('phone_number', 'whatsapp', 'instagram'))
+        ->toBe(['phone_number' => null, 'whatsapp' => null, 'instagram' => null]);
+})->with(['owner', 'co-owner' => 'stranger', 'admin']);
+
+test('a new business can have empty contacts', function ($role) {
+    $w = businessWorld();
+    $this->actingAs($w[$role])->post(route('businesses.store'), businessPayload($w['category'], [
+        'user_id' => $w['owner']->id, 'phone' => '', 'whatsapp_number' => '', 'instagram_handle' => '',
+    ]))->assertSessionHasNoErrors();
+
+    expect(Business::sole()->only('phone_number', 'whatsapp', 'instagram'))
+        ->toBe(['phone_number' => null, 'whatsapp' => null, 'instagram' => null]);
+})->with(['owner', 'admin']);

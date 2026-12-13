@@ -1,6 +1,6 @@
 @props(['person', 'email', 'buttons' => false, 'withLinkedin' => true])
 
-@if ($person->whatsapp)
+@if ($person->whatsapp_link)
     <x-people.contact-link :href="$person->whatsapp_link" icon="bi-whatsapp" label="WhatsApp" new-tab :button="$buttons">{{ $person->whatsapp }}</x-people.contact-link>
 @endif
 @if ($buttons || $email)
