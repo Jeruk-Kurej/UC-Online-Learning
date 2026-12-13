@@ -234,3 +234,15 @@ test('a spreadsheet with several tabs is judged by all of them', function (array
     'UCO beside an empty tab' => [['Students' => ucoSampleRows(), 'Empty' => []], UCOStudentImport::class],
     'UCO beside a campus tab' => [['Students' => ucoSampleRows(), 'Campus' => [['NIS', 'NISN', 'Prodi', 'Sub Prodi', 'Name'], ['1', '2', 'P', 'S', 'Made Up']]], null],
 ]);
+
+test('a long form CSV full of links and multi-line answers is recognised', function (string $separator) {
+    $header = array_merge(['Timestamp', 'Email Address', 'Full Name', 'Category'], array_map(fn (int $i) => "Question {$i}", range(1, 66)));
+    $answer = "Open: 08:00, 12:00; 16:00\nhttps://files.example.test/a?b=c:d;e,f\nSaid: \"fine\"";
+    $handle = fopen('php://temp', 'r+');
+    foreach ([$header, ...array_fill(0, 45, array_fill(0, 70, $answer))] as $row) {
+        fputcsv($handle, $row, $separator, '"', '');
+    }
+    $file = UploadedFile::fake()->createWithContent('responses.csv', stream_get_contents($handle, offset: 0));
+
+    expect(ImporterFactory::make($file->getRealPath(), 'id-long', 'responses.csv'))->toBeInstanceOf(FormResponseImport::class);
+})->with(['comma' => ',', 'semicolon' => ';']);

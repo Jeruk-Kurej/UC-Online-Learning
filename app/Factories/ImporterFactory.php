@@ -8,13 +8,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Imports\HeadingRowFormatter;
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Reader\Csv;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 
 class ImporterFactory
 {
-    private const CSV_HEADER_BYTES = 65536;
-
     private const REFUSAL_MESSAGE = 'Unrecognized spreadsheet layout. Expected a Form Response sheet with "Email Address" and "Full Name" in row 1, or a UCO Student Profile sheet with "NIS", "Sub Prodi", and "Name" in row 3.';
 
     /**
@@ -25,7 +22,7 @@ class ImporterFactory
     {
         $ext = strtolower(pathinfo($originalName ?: $path, PATHINFO_EXTENSION));
         $isSpreadsheet = in_array($ext, ['xlsx', 'xls'], true);
-        $sheets = collect(self::headerRowsPerSheet($path, $isSpreadsheet));
+        $sheets = collect($isSpreadsheet ? self::spreadsheetHeaderRows($path) : [self::csvHeaderRows($path)]);
 
         if ($sheets->contains(fn (array $rows) => self::isFormResponseHeader($rows[0]))) {
             $type = self::hasSelectedIntrapreneur($path, $ext) ? 'intrapreneur' : self::typeFromName($originalName ?: basename($path));
@@ -46,15 +43,14 @@ class ImporterFactory
     // --- Header inspection (first three rows only) ---
 
     /**
-     * Rows 1 to 3 of every tab that has content there; read with the same CSV settings as the import itself, so a
-     * sheet separated by semicolons counts too. A file that cannot be read has none.
+     * Rows 1 to 3 of every tab that has content there. A file that cannot be read has none.
      *
      * @return list<array<int, array<int, mixed>>>
      */
-    private static function headerRowsPerSheet(string $path, bool $isSpreadsheet): array
+    private static function spreadsheetHeaderRows(string $path): array
     {
         try {
-            $reader = $isSpreadsheet ? IOFactory::createReaderForFile($path) : self::csvReader();
+            $reader = IOFactory::createReaderForFile($path);
             $reader->setReadDataOnly(true);
             $reader->setReadFilter(new class implements IReadFilter
             {
@@ -64,9 +60,7 @@ class ImporterFactory
                 }
             });
 
-            $spreadsheet = $reader instanceof Csv
-                ? $reader->loadSpreadsheetFromString((string) file_get_contents($path, length: self::CSV_HEADER_BYTES))
-                : $reader->load($path);
+            $spreadsheet = $reader->load($path);
             $sheets = [];
             foreach ($spreadsheet->getAllSheets() as $sheet) {
                 $rows = $sheet->rangeToArray("A1:{$sheet->getHighestDataColumn()}3", null, false, false);
@@ -82,16 +76,26 @@ class ImporterFactory
         }
     }
 
-    private static function csvReader(): Csv
+    /**
+     * Rows 1 to 3 read with the separator that gives the most columns: Excel writes semicolons in some languages.
+     *
+     * @return array<int, array<int, mixed>>
+     */
+    private static function csvHeaderRows(string $path): array
     {
-        return (new Csv)
-            ->setDelimiter(config('excel.imports.csv.delimiter'))
-            ->setInputEncoding(config('excel.imports.csv.input_encoding'));
+        return collect([',', ';', "\t"])
+            ->map(function (string $separator) use ($path) {
+                $file = new \SplFileObject($path);
+
+                return array_map(fn () => $file->fgetcsv($separator, '"', '') ?: [], range(1, 3));
+            })
+            ->sortByDesc(fn (array $rows) => max(array_map('count', $rows)))
+            ->first();
     }
 
     private static function isFormResponseHeader(array $row): bool
     {
-        $formatted = HeadingRowFormatter::format(array_map(fn ($cell) => is_scalar($cell) ? (string) $cell : '', $row));
+        $formatted = HeadingRowFormatter::format(array_map(fn ($cell) => is_scalar($cell) ? ltrim((string) $cell, "\u{FEFF}") : '', $row));
 
         return in_array('email_address', $formatted, true) && in_array('full_name', $formatted, true);
     }
