@@ -26,6 +26,7 @@ it('leaves every other address as it is', function (?string $url) {
     'data' => ['data:image/png;base64,AAAA'],
     'local' => ['/storage/uco/logo.png'],
     'other site' => ['https://example.com/logo.png'],
+    'other site with an upload path' => ['https://example.com/image/upload/logo.png'],
     'already transformed' => ['https://res.cloudinary.com/demo/image/upload/c_fill,w_100/v1/logo.png'],
     'drive file' => ['https://drive.google.com/uc?export=view&id=abc'],
 ]);

@@ -105,12 +105,13 @@ test('the admin number cards come from one query on Manage Users and on each Man
         DB::enableQueryLog();
         $this->actingAs($admin)->get($path)->assertOk();
 
-        return collect(DB::getQueryLog())->filter(fn ($q) => preg_match('/count\(\*\)|sum\(case/i', $q['query']) && ! str_contains($q['query'], 'limit'))->count();
+        return collect(DB::getQueryLog())->filter(fn ($q) => preg_match('/^select (count\(\*\)|sum\(case)/i', $q['query']))->count();
     };
 
-    expect($statQueries('/admin/users'))->toBe(1)
-        ->and($statQueries('/admin/business'))->toBe(1)
-        ->and($statQueries('/admin/business?type=intrapreneur'))->toBe(1);
+    // One for the cards and one for the pagination of the list.
+    expect($statQueries('/admin/users'))->toBe(2)
+        ->and($statQueries('/admin/business'))->toBe(2)
+        ->and($statQueries('/admin/business?type=intrapreneur'))->toBe(2);
 });
 
 test('the admin number cards are zero, not empty, when there is nothing to count', function () {

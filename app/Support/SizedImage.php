@@ -13,7 +13,7 @@ final class SizedImage
             return $url;
         }
 
-        if (str_contains($url, '/image/upload/')) {
+        if (parse_url($url, PHP_URL_HOST) === 'res.cloudinary.com' && str_contains($url, '/image/upload/')) {
             return self::cloudinary($url, $width);
         }
 
