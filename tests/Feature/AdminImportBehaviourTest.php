@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Concerns\ToArray;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithEvents;
@@ -28,9 +29,17 @@ use Maatwebsite\Excel\Reader;
 
 beforeEach(fn () => Log::spy());
 
-function impFile(string $name, string $content = "Timestamp,Full Name\n2026-01-01,Test\n"): UploadedFile
+function impFile(string $name, string $content = "Timestamp,Email Address,Full Name\n2026-01-01,test@example.test,Test\n"): UploadedFile
 {
     return UploadedFile::fake()->createWithContent($name, $content);
+}
+
+function impSizedFile(string $name, int $kilobytes): UploadedFile
+{
+    $header = "Email Address,Full Name\n";
+    $padding = max(0, ($kilobytes * 1024) - strlen($header));
+
+    return UploadedFile::fake()->createWithContent($name, $header.str_repeat(' ', $padding));
 }
 
 function impUcoCsv(): string
@@ -132,7 +141,7 @@ test('the user import accepts a txt sheet and a 10 MB sheet', function (string $
     Storage::fake('local');
     Excel::fake();
 
-    $this->actingAs(User::factory()->admin()->create())->postJson(route('users.import'), ['file' => UploadedFile::fake()->create($name, $kilobytes)])
+    $this->actingAs(User::factory()->admin()->create())->postJson(route('users.import'), ['file' => impSizedFile($name, $kilobytes)])
         ->assertOk()->assertJson(['success' => true, 'format' => 'Form Response']);
 })->with([
     'txt' => ['sheet.txt', 1],
@@ -224,13 +233,13 @@ test('the user import that cannot be queued without JSON redirects to Manage Use
     expect(Storage::disk('local')->allFiles('imports'))->toBe([]);
 });
 
-test('currently a PHP Error while queueing escapes both import catches as a plain 500 without the success key', function (string $route) {
+test('a PHP Error while queueing is caught by both imports and returns 500 JSON with success false', function (string $route) {
     Storage::fake('local');
     Excel::shouldReceive('queueImport')->once()->andThrow(new Error('engine failure'));
 
     $this->actingAs(User::factory()->admin()->create())->postJson(route($route), ['file' => impFile('entrepreneur.csv')])
         ->assertStatus(500)
-        ->assertJsonMissingPath('success')
+        ->assertExactJson(['success' => false, 'message' => 'Import failed: engine failure'])
         ->assertSessionMissing('active_user_import_id')
         ->assertSessionMissing('active_import');
 
@@ -260,7 +269,7 @@ test('the business import accepts a sheet of 20 MB that the user import would re
     Storage::fake('local');
     Excel::fake();
 
-    $this->actingAs(User::factory()->admin()->create())->postJson(route('businesses.import'), ['file' => UploadedFile::fake()->create('big.csv', 20480)])
+    $this->actingAs(User::factory()->admin()->create())->postJson(route('businesses.import'), ['file' => impSizedFile('big.csv', 20480)])
         ->assertOk()->assertJson(['success' => true]);
 });
 
@@ -465,81 +474,41 @@ test('clearing the active import forgets the three keys, keeps the rest and answ
         ->assertSessionHas('unrelated', 'stays');
 });
 
-// --- ImporterFactory: spreadsheets are chosen by their name ---
+// --- ImporterFactory: chosen from header rows for CSV, TXT, XLSX and XLS ---
 
-test('a spreadsheet named after UCO or Student becomes the UCO importer, any case, any extension case', function (string $name) {
-    $importer = ImporterFactory::make('/does/not/matter', 'id-1', $name);
-
-    expect($importer)->toBeInstanceOf(UCOStudentImport::class)->and($importer->importId)->toBe('id-1');
-    Log::shouldHaveReceived('info')->with('Import: XLSX filename heuristic → UCOStudentImport')->once();
-})->with(['UCO Student Profile.xlsx', 'uco.xls', 'Students 2024.XLSX', 'Copy of Intrapreneur UCO.xlsx']);
-
-test('currently a form export spreadsheet whose name mentions Student is read as the positional UCO sheet', function () {
-    $importer = ImporterFactory::make('/does/not/matter', 'id-2', 'Student Entrepreneur Form (Responses).xlsx');
-
-    expect($importer)->toBeInstanceOf(UCOStudentImport::class);
-});
-
-test('any other spreadsheet becomes the form importer typed by its name', function (string $name, string $type) {
-    $importer = ImporterFactory::make('/does/not/matter', 'id-3', $name);
-
-    expect($importer)->toBeInstanceOf(FormResponseImport::class)
-        ->and($importer->importId)->toBe('id-3')
-        ->and($importer->fileName)->toBe("{$type}.xlsx");
-    Log::shouldHaveReceived('info')->with("Import: XLSX default → FormResponseImport ({$type})")->once();
-})->with([
-    'entrepreneur export' => ['Copy of Entrepreneur.xlsx', 'entrepreneur'],
-    'intrapreneur export' => ['Form INTRAPRENEUR.xls', 'intrapreneur'],
-    'unnamed sheet' => ['responses.xlsx', 'entrepreneur'],
-]);
-
-test('without an original name the path decides the extension and type but never picks the UCO importer', function () {
-    $importer = ImporterFactory::make('/tmp/UCO intrapreneur.xlsx', 'id-4');
-
-    expect($importer)->toBeInstanceOf(FormResponseImport::class)
-        ->and($importer->fileName)->toBe('intrapreneur.xlsx');
-});
-
-// --- ImporterFactory: CSV files are chosen by their content ---
-
-test('a CSV whose first 2 KB name NIS and Sub Prodi becomes the UCO importer whatever its name', function (string $name, string $content) {
+test('a UCO CSV whose row 3 has NIS, Sub Prodi and Name at positions 0, 2 and 3 becomes the UCO importer whatever its name', function (string $name, string $content) {
     $file = impFile($name, $content);
 
     $importer = ImporterFactory::make($file->getRealPath(), 'id-5', $name);
 
     expect($importer)->toBeInstanceOf(UCOStudentImport::class);
-    Log::shouldHaveReceived('info')->with('Import: detected UCO Student Profile format via content markers')->once();
+    Log::shouldHaveReceived('info')->with('Import: detected UCO Student Profile header')->once();
 })->with([
     'plain name' => ['people.csv', impUcoCsv()],
     'intrapreneur name' => ['Copy of Intrapreneur.csv', impUcoCsv()],
-    'lower case markers' => ['people.csv', "nis,sub prodi\n"],
-    'markers in a txt file' => ['people.txt', "NIS,Sub Prodi\n"],
-    'markers beside a selected intrapreneur row' => ['Copy of Intrapreneur.csv', "NIS,Sub Prodi,Category,Selected\n1,A,Intrapreneur,TRUE\n"],
+    'lower case markers' => ['people.csv', "\n\nnis,prodi,sub prodi,name\n"],
+    'markers in a txt file' => ['people.txt', "\n\nNIS,Prodi,Sub Prodi,Name\n"],
 ]);
 
-test('currently a form CSV whose header holds a word ending in nis beside Sub Prodi is read as the UCO sheet', function () {
-    $file = impFile('responses.csv', "Nama Bisnis,Sub Prodi\nKopi,A\n");
-
-    expect(ImporterFactory::make($file->getRealPath(), 'id-12', 'responses.csv'))->toBeInstanceOf(UCOStudentImport::class);
-});
-
-test('a CSV with the markers only after its first 2 KB, or with one marker, stays a form sheet', function (string $content) {
+test('a CSV with an unknown header layout is refused even if it mentions NIS or Sub Prodi', function (string $content) {
     $file = impFile('people.csv', $content);
 
-    expect(ImporterFactory::make($file->getRealPath(), 'id-6', 'people.csv'))->toBeInstanceOf(FormResponseImport::class);
+    expect(fn () => ImporterFactory::make($file->getRealPath(), 'id-6', 'people.csv'))
+        ->toThrow(ValidationException::class);
 })->with([
-    'late markers' => ['Timestamp,'.str_repeat('x', 2100)."\nNIS,Sub Prodi\n"],
+    'Nama Bisnis beside Sub Prodi' => ["Nama Bisnis,Sub Prodi\nKopi,A\n"],
     'NIS only' => ["NIS,Name\n1,A\n"],
     'Sub Prodi only' => ["Sub Prodi,Name\nA,B\n"],
+    'UCO header in row 1 instead of row 3' => ["NIS,Prodi,Sub Prodi,Name\n1,A,B,C\n"],
 ]);
 
-test('a CSV named UCO or Student without the markers is a form sheet', function () {
+test('a form CSV named UCO or Student with Email Address and Full Name in row 1 is a form sheet', function () {
     $file = impFile('UCO Student.csv');
 
     $importer = ImporterFactory::make($file->getRealPath(), 'id-7', 'UCO Student.csv');
 
     expect($importer)->toBeInstanceOf(FormResponseImport::class)->and($importer->fileName)->toBe('entrepreneur.csv');
-    Log::shouldHaveReceived('info')->with('Import: falling back to Form Response format (entrepreneur)')->once();
+    Log::shouldHaveReceived('info')->with('Import: detected Form Response header (entrepreneur)')->once();
 });
 
 test('a CSV form sheet takes its type from its name', function (string $name, string $fileName) {
@@ -554,7 +523,7 @@ test('a CSV form sheet takes its type from its name', function (string $name, st
 ]);
 
 test('a CSV with a selected intrapreneur row is the intrapreneur sheet whatever its name', function (string $selected) {
-    $file = impFile('Copy of Entrepreneur.csv', "Timestamp,Category,Selected ?\n2026-01-01,Entrepreneur,TRUE\n2026-01-02,Intrapreneur ,{$selected}\n");
+    $file = impFile('Copy of Entrepreneur.csv', "Timestamp,Email Address,Full Name,Category,Selected ?\n2026-01-01,a@b.test,A,Entrepreneur,TRUE\n2026-01-02,c@d.test,C,Intrapreneur ,{$selected}\n");
 
     expect(ImporterFactory::make($file->getRealPath(), 'id-9', 'Copy of Entrepreneur.csv')->fileName)->toBe('intrapreneur.csv');
 })->with(['TRUE', '1', 'yes', 'Selected', 'Y']);
@@ -564,14 +533,14 @@ test('a CSV whose intrapreneur rows are not selected, or that lacks the Selected
 
     expect(ImporterFactory::make($file->getRealPath(), 'id-10', 'responses.csv')->fileName)->toBe('entrepreneur.csv');
 })->with([
-    'not selected' => ["Category,Selected\nIntrapreneur,FALSE\nIntrapreneur,no\n"],
-    'selected entrepreneur only' => ["Category,Selected\nEntrepreneur,TRUE\n"],
-    'no Selected column' => ["Category,Chosen\nIntrapreneur,TRUE\n"],
-    'no Category column' => ["Kind,Selected\nIntrapreneur,TRUE\n"],
+    'not selected' => ["Email Address,Full Name,Category,Selected\na@b.test,A,Intrapreneur,FALSE\nc@d.test,C,Intrapreneur,no\n"],
+    'selected entrepreneur only' => ["Email Address,Full Name,Category,Selected\na@b.test,A,Entrepreneur,TRUE\n"],
+    'no Selected column' => ["Email Address,Full Name,Category,Chosen\na@b.test,A,Intrapreneur,TRUE\n"],
+    'no Category column' => ["Email Address,Full Name,Kind,Selected\na@b.test,A,Intrapreneur,TRUE\n"],
 ]);
 
 test('the selected intrapreneur check only reads CSV files, not txt ones', function () {
-    $file = impFile('responses.txt', "Category,Selected\nIntrapreneur,TRUE\n");
+    $file = impFile('responses.txt', "Email Address,Full Name,Category,Selected\na@b.test,A,Intrapreneur,TRUE\n");
 
     expect(ImporterFactory::make($file->getRealPath(), 'id-11', 'responses.txt')->fileName)->toBe('entrepreneur.csv');
 });
@@ -623,13 +592,16 @@ test('after the import the cached state turns completed and keeps its errors', f
     Log::shouldHaveReceived('info')->with('[UCOStudentImport] Done: 4 ok, 1 skipped')->once();
 });
 
-test('currently a failed import leaves its cached state on processing', function () {
+test('a failed import sets its cached state to failed with a plain message', function () {
     Cache::put('import_failed', ['status' => 'processing', 'errors' => []], 60);
     $importer = new UCOStudentImport('failed');
 
     ($importer->registerEvents()[ImportFailed::class])(new ImportFailed(new RuntimeException('boom')));
 
-    expect(Cache::get('import_failed'))->toBe(['status' => 'processing', 'errors' => []]);
+    expect(Cache::get('import_failed'))->toBe([
+        'status' => 'failed',
+        'errors' => ['The import failed before it could finish.'],
+    ]);
 });
 
 // --- Import progress: how long the cache keeps it ---

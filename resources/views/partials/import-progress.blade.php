@@ -5,7 +5,7 @@
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <p class="text-sm text-gray-600" x-text="status === 'uploading' ? 'Uploading the file' : (status === 'completed' ? 'Import finished' : (status === 'failed' ? 'Import failed' : 'Importing'))"></p>
-                <p class="truncate text-base font-semibold text-gray-900" x-text="status === 'uploading' ? fileName : (format || 'Working')"></p>
+                <p class="truncate text-base font-semibold text-gray-900" x-text="status === 'uploading' ? fileName : (format || fileName || 'Working')"></p>
             </div>
             <button type="button" x-show="status === 'completed' || status === 'failed'" @click="dismiss()" class="btn btn-quiet btn-sm" x-cloak>Close</button>
         </div>
@@ -63,15 +63,15 @@
                     <p x-show="errors.length === 0 && status !== 'uploading'" class="text-base text-gray-700">Nothing was skipped so far.</p>
                     <ul x-show="errors.length > 0" class="max-h-56 space-y-2 overflow-y-auto">
                         <template x-for="(error, index) in errors" :key="index">
-                            <li class="rounded-md border border-red-300 bg-red-50 p-3 text-base text-red-900" x-text="'Row ' + (index + 1) + ': ' + error"></li>
+                            <li class="rounded-md border border-red-300 bg-red-50 p-3 text-base text-red-900" x-text="error"></li>
                         </template>
                     </ul>
                 </div>
             </div>
 
             <div class="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-sm text-gray-600">You can close this window. The import keeps running in the background.</p>
-                <div class="flex gap-2">
+                <p x-show="status === 'uploading' || status === 'processing'" class="text-sm text-gray-600">You can close this window. The import keeps running in the background.</p>
+                <div class="flex gap-2 sm:ml-auto">
                     <template x-if="status === 'uploading' || status === 'processing'">
                         <button type="button" @click="minimize()" class="btn btn-secondary">Minimise</button>
                     </template>

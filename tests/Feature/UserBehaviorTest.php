@@ -252,7 +252,7 @@ test('user import needs a file and queues the importer', function () {
 
     $this->actingAs($w['admin'])->post(route('users.import'), [])->assertSessionHasErrors('file');
 
-    $file = UploadedFile::fake()->createWithContent('entrepreneur.csv', "Timestamp,Full Name\n2026-01-01,Test\n");
+    $file = UploadedFile::fake()->createWithContent('entrepreneur.csv', "Timestamp,Email Address,Full Name\n2026-01-01,test@example.test,Test\n");
     $this->actingAs($w['admin'])->postJson(route('users.import'), ['file' => $file])
         ->assertOk()->assertJson(['success' => true, 'format' => 'Form Response'])
         ->assertSessionHas('active_user_import_id');

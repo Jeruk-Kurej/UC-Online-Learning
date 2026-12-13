@@ -153,7 +153,7 @@ class UserController extends Controller
             queuedText: fn (string $format) => "Import started ({$format})! Format auto-detected.",
             queuedRedirect: fn (string $importId, string $format) => back()
                 ->with('import_success', "Import started ({$format})! Format auto-detected. Please wait."),
-            failedRedirect: fn (\Exception $e) => redirect()
+            failedRedirect: fn (\Throwable $e) => redirect()
                 ->route('users.index')
                 ->with('error', 'Import failed: '.$e->getMessage()),
         );
