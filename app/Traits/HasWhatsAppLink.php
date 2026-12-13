@@ -9,6 +9,16 @@ trait HasWhatsAppLink
 {
     public function getWhatsappLinkAttribute(): ?string
     {
-        return $this->whatsapp ? 'https://wa.me/'.preg_replace('/[^0-9]/', '', $this->whatsapp) : null;
+        $first = preg_split('~[/,;\r\n]~', $this->whatsapp ?? '', 2)[0];
+        $digits = preg_replace('/\D/', '', $first);
+        if (str_starts_with($digits, '00')) {
+            $digits = substr($digits, 2);
+        } elseif (! str_starts_with(trim($first), '+')) {
+            $digits = preg_replace('/^0?8/', '628', $digits);
+        }
+
+        $digits = preg_replace('/^6208/', '628', $digits);
+
+        return $digits === '' ? null : 'https://wa.me/'.$digits;
     }
 }

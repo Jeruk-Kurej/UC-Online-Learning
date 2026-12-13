@@ -50,7 +50,7 @@
                         <div class="mt-4 space-y-3">
                             <p class="text-base font-semibold text-green-800"><i class="bi bi-check-circle" aria-hidden="true"></i> You are connected with {{ $message->sender->name }}.</p>
                             <div class="flex flex-wrap gap-2">
-                                @if ($message->sender->whatsapp && $message->sender->contactsVisibleTo(auth()->user()))
+                                @if ($message->sender->whatsapp_link && $message->sender->contactsVisibleTo(auth()->user()))
                                     <x-people.contact-link :href="$message->sender->whatsapp_link" icon="bi-whatsapp" label="Message on WhatsApp" new-tab button :fill-row="false" />
                                 @endif
                                 @if ($senderBusiness)

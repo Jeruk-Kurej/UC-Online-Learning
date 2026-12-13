@@ -100,7 +100,7 @@ test('a connection card shows the partner\'s contacts and links only a public bu
     textBusiness($partner, 'pending', ['name' => 'Waiting Venture']);
 
     $this->actingAs($me)->get(route('inbox.index'))
-        ->assertSee('wa.me/0812333', false)->assertSee('mailto:partner@example.test', false)
+        ->assertSee('wa.me/62812333', false)->assertSee('mailto:partner@example.test', false)
         ->assertDontSee('Waiting Venture')->assertDontSee('keeps their contact details private');
 
     textBusiness($partner, 'approved', ['name' => 'Open Venture']);

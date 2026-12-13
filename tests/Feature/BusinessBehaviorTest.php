@@ -409,7 +409,7 @@ test('business page data: offering mode, instagram handles and whatsapp links', 
 
     $business->update(['whatsapp' => '0899', 'offering_type' => 'both']);
     expect($business->fresh()->offering_mode)->toBe('both')
-        ->and($business->fresh()->whatsappLinkFor($service))->toStartWith('https://wa.me/0899?text=Hi%2C+I+am+interested+in+your+service');
+        ->and($business->fresh()->whatsappLinkFor($service))->toStartWith('https://wa.me/62899?text=Hi%2C+I+am+interested+in+your+service');
 
     $collab = Collab::create(['sender_id' => $owner->id, 'recipient_id' => $stranger->id, 'status' => 'accepted']);
     expect($collab->partnerFor($owner)->id)->toBe($stranger->id)
