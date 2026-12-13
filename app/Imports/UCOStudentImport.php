@@ -206,11 +206,8 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
         ], fn ($v) => $v !== null);
 
         $user = User::where('email', $loginEmail)->first();
-        $isNewUser = ! $user;
-        $filled = [];
-
         if ($user) {
-            $filled = $this->fillEmptyAttributes($user, $userData);
+            $this->fillEmptyAttributes($user, $userData);
         } else {
             $user = User::create(array_merge($userData, [
                 'email' => $loginEmail,
@@ -219,14 +216,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             ]));
         }
 
-        $this->queueImageUpload(
-            $user,
-            'profile_photo_url',
-            $rawProfilePhotoUrl,
-            'users',
-            $nis ?? $loginEmail,
-            $isNewUser || array_key_exists('profile_photo_url', $filled)
-        );
+        $this->queueImageUpload($user, 'profile_photo_url', $rawProfilePhotoUrl, 'users', $nis ?? $loginEmail);
 
         return $user;
     }
@@ -238,7 +228,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
         $companyName = strtoupper(trim($companyName));
         $rawLogoUrl = $this->cell($row, 43);
 
-        $result = $this->upsertCompany($user, $companyName, array_filter([
+        $company = $this->upsertCompany($user, $companyName, array_filter([
             'category_id' => $this->categoryId($this->cell($row, 26) ?? $this->cell($row, 27)),
             'position' => $this->cell($row, 23),
             'job_description' => $this->cell($row, 25),
@@ -248,20 +238,11 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'is_visible' => true,
         ]);
 
-        if (! $result) {
+        if (! $company) {
             return;
         }
 
-        ['company' => $company, 'filled' => $filled, 'created' => $created] = $result;
-
-        $this->queueImageUpload(
-            $company,
-            'logo_url',
-            $rawLogoUrl,
-            'companies',
-            $companyName,
-            $created || array_key_exists('logo_url', $filled)
-        );
+        $this->queueImageUpload($company, 'logo_url', $rawLogoUrl, 'companies', $companyName);
     }
 
     // --- Right side: business (entrepreneur) ---
@@ -271,7 +252,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
         $rawLogoUrl = $this->cell($row, 43);
         $studentYear = $this->cell($row, 10);
 
-        $result = $this->upsertBusiness($user, $businessName, array_filter([
+        $business = $this->upsertBusiness($user, $businessName, array_filter([
             'category_id' => $this->categoryId($this->cell($row, 30) ?? $this->cell($row, 31)),
             'position' => $this->cell($row, 38),
             'established_date' => $this->parseDate($this->cell($row, 37)),
@@ -290,20 +271,11 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'is_visible' => true,
         ]);
 
-        if (! $result) {
+        if (! $business) {
             return;
         }
 
-        ['business' => $business, 'filled' => $filled, 'created' => $created] = $result;
-
-        $this->queueImageUpload(
-            $business,
-            'logo_url',
-            $rawLogoUrl,
-            'businesses',
-            $businessName,
-            $created || array_key_exists('logo_url', $filled)
-        );
+        $this->queueImageUpload($business, 'logo_url', $rawLogoUrl, 'businesses', $businessName);
 
         $this->attachMemberPosition($business, $user, $this->cell($row, 38));
     }

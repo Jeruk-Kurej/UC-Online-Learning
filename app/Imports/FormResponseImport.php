@@ -248,14 +248,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
             $user = User::create($createData);
         }
 
-        $this->queueImageUpload(
-            $user,
-            'profile_photo_url',
-            $this->col($row, 'professional_profile_photo'),
-            'users',
-            $fullName,
-            $isNewUser || array_key_exists('profile_photo_url', $filled)
-        );
+        $this->queueImageUpload($user, 'profile_photo_url', $this->col($row, 'professional_profile_photo'), 'users', $fullName);
 
         if ($isNewUser || array_key_exists('testimony', $filled)) {
             $this->approveImportedTestimony($user, $isNewUser);
@@ -342,21 +335,12 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
             $createOnlyData['is_featured'] = $isFeatured;
         }
 
-        $result = $this->upsertBusiness($user, $businessName, $this->businessAttributes($row), $createOnlyData);
-        if (! $result) {
+        $business = $this->upsertBusiness($user, $businessName, $this->businessAttributes($row), $createOnlyData);
+        if (! $business) {
             return;
         }
 
-        ['business' => $business, 'filled' => $filled, 'created' => $created] = $result;
-
-        $this->queueImageUpload(
-            $business,
-            'logo_url',
-            $this->logoLink($row),
-            'businesses',
-            $businessName,
-            $created || array_key_exists('logo_url', $filled)
-        );
+        $this->queueImageUpload($business, 'logo_url', $this->logoLink($row), 'businesses', $businessName);
 
         $this->attachMemberPosition($business, $user, $this->col($row, 'entrepreneur_position'));
 
@@ -430,7 +414,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
                 'sort_order' => $order,
             ]);
 
-            $this->queueImageUpload($product, 'photo_url', $rawPhotoUrl, 'products', $name, true);
+            $this->queueImageUpload($product, 'photo_url', $rawPhotoUrl, 'products', $name);
         }
     }
 
@@ -438,7 +422,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
 
     private function importCompany(User $user, string $companyName, array $row): void
     {
-        $result = $this->upsertCompany($user, $companyName, [
+        $company = $this->upsertCompany($user, $companyName, [
             'category_id' => $this->categoryId($this->col($row, 'industry_category'), 'industry category'),
             'position' => $this->col($row, 'intrapreneur_position'),
             'level_position' => $this->col($row, 'level_position'),
@@ -451,20 +435,11 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
             'is_visible' => true,
         ]);
 
-        if (! $result) {
+        if (! $company) {
             return;
         }
 
-        ['company' => $company, 'filled' => $filled, 'created' => $created] = $result;
-
-        $this->queueImageUpload(
-            $company,
-            'logo_url',
-            $this->logoLink($row),
-            'companies',
-            $companyName,
-            $created || array_key_exists('logo_url', $filled)
-        );
+        $this->queueImageUpload($company, 'logo_url', $this->logoLink($row), 'companies', $companyName);
     }
 
     // --- Lookups: categories, skills, legal documents, certifications ---

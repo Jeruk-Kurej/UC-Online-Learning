@@ -39,66 +39,47 @@ trait UpsertsVentures
         return $updates;
     }
 
-    /**
-     * @return array{business: Business, filled: array, created: bool}|null
-     */
-    private function upsertBusiness(User $user, string $name, array $data, array $createOnlyData = []): ?array
+    private function upsertBusiness(User $user, string $name, array $data, array $createOnlyData): ?Business
     {
-        $owned = Business::where('user_id', $user->id)->get();
-        $target = $this->normalizeVentureName($name);
-        $match = $owned->first(fn (Business $b) => $this->normalizeVentureName((string) $b->getRawOriginal('name')) === $target);
+        return $this->upsertVenture(Business::class, 'business', $user, $name, $data, $createOnlyData);
+    }
 
-        if ($match) {
-            return [
-                'business' => $match,
-                'filled' => $this->fillEmptyAttributes($match, $data),
-                'created' => false,
-            ];
-        }
-
-        if ($owned->isNotEmpty()) {
-            $this->reportSkippedVenture(
-                "Skipped business \"{$name}\" for {$user->email}: person already owns another business",
-                "Skipped business for user #{$user->id}: person already owns another business"
-            );
-
-            return null;
-        }
-
-        $business = Business::create(array_merge($data, $createOnlyData, ['user_id' => $user->id, 'name' => $name]));
-
-        return ['business' => $business, 'filled' => [], 'created' => true];
+    private function upsertCompany(User $user, string $name, array $data, array $createOnlyData): ?Company
+    {
+        return $this->upsertVenture(Company::class, 'work profile', $user, $name, $data, $createOnlyData);
     }
 
     /**
-     * @return array{company: Company, filled: array, created: bool}|null
+     * Null when the person already has one under another name: that venture is left out and reported.
+     *
+     * @template TVenture of Business|Company
+     *
+     * @param  class-string<TVenture>  $model
+     * @return TVenture|null
      */
-    private function upsertCompany(User $user, string $name, array $data, array $createOnlyData = []): ?array
+    private function upsertVenture(string $model, string $label, User $user, string $name, array $data, array $createOnlyData): ?Model
     {
-        $owned = Company::where('user_id', $user->id)->get();
-        $target = $this->normalizeVentureName($name);
-        $match = $owned->first(fn (Company $c) => $this->normalizeVentureName((string) $c->getRawOriginal('name')) === $target);
+        $owned = $model::where('user_id', $user->id)->get();
 
-        if ($match) {
-            return [
-                'company' => $match,
-                'filled' => $this->fillEmptyAttributes($match, $data),
-                'created' => false,
-            ];
+        if ($owned->isEmpty()) {
+            return $model::create(array_merge($data, $createOnlyData, ['user_id' => $user->id, 'name' => $name]));
         }
 
-        if ($owned->isNotEmpty()) {
+        $target = $this->normalizeVentureName($name);
+        $match = $owned->first(fn (Model $venture) => $this->normalizeVentureName((string) $venture->getRawOriginal('name')) === $target);
+
+        if (! $match) {
             $this->reportSkippedVenture(
-                "Skipped work profile \"{$name}\" for {$user->email}: person already has another work profile",
-                "Skipped work profile for user #{$user->id}: person already has another work profile"
+                "Skipped {$label} \"{$name}\" for {$user->email}: person already has another {$label}",
+                "Skipped {$label} for user #{$user->id}: person already has another {$label}"
             );
 
             return null;
         }
 
-        $company = Company::create(array_merge($data, $createOnlyData, ['user_id' => $user->id, 'name' => $name]));
+        $this->fillEmptyAttributes($match, $data);
 
-        return ['company' => $company, 'filled' => [], 'created' => true];
+        return $match;
     }
 
     private function attachMemberPosition(Business $business, User $user, ?string $position): void
@@ -117,13 +98,12 @@ trait UpsertsVentures
         }
     }
 
-    private function queueImageUpload(Model $model, string $column, ?string $url, string $folder, ?string $identifier, bool $justFilled = false): void
+    /**
+     * Only while the record still holds the link of the sheet: just filled, or left over from a failed upload.
+     */
+    private function queueImageUpload(Model $model, string $column, ?string $url, string $folder, ?string $identifier): void
     {
-        if (! $url || str_contains($url, 'cloudinary.com') || str_starts_with($url, '/storage/') || str_starts_with($url, 'storage/')) {
-            return;
-        }
-
-        if (! $justFilled && $model->getRawOriginal($column) !== $url) {
+        if (! $url || str_contains($url, 'cloudinary.com') || $model->getRawOriginal($column) !== $url) {
             return;
         }
 

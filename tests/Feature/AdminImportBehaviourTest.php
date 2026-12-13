@@ -888,7 +888,7 @@ test('a UCO row with a different venture name skips the business, keeps the exis
 
     expect(Business::where('user_id', $user->id)->count())->toBe(1)
         ->and(Cache::get('import_uco-diff-venture')['errors'])->toBe([
-            'Skipped business "New Venture" for n7@student.ciputra.ac.id: person already owns another business',
+            'Skipped business "New Venture" for n7@student.ciputra.ac.id: person already has another business',
         ]);
     $this->assertDatabaseHas('businesses', ['id' => $old->id, 'name' => 'Old Venture', 'description' => 'Old text.']);
 });
