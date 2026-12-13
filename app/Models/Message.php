@@ -45,13 +45,13 @@ class Message extends Model
         return $this->belongsTo(User::class, 'recipient_id');
     }
 
-    public static function collabInvite(User $sender, User $recipient, ?string $note = null): void
+    public static function collabInvite(User $sender, User $recipient): void
     {
         self::create([
             'sender_id' => $sender->id,
             'recipient_id' => $recipient->id,
             'subject' => 'Collab request from '.$sender->name,
-            'body' => $sender->name.' would like to connect with you on UC Online Learning. Open the request to accept or decline it.'.($note ? "\n\n\"".$note.'"' : ''),
+            'body' => $sender->name.' would like to connect with you on UC Online Learning. Open the request to accept or decline it.',
             'type' => self::TYPE_COLLAB_INVITE,
         ]);
     }
@@ -71,15 +71,15 @@ class Message extends Model
     {
         $body = $recipient->name.' declined your collab request.';
         if ($label = $collab->rejectReasonLabel()) {
-            $body .= "\n\nReason: ".$label;
+            $body .= "\nReason: ".$label;
         }
         if ($collab->reject_note) {
-            $body .= "\n\n\"".$collab->reject_note.'"';
+            $body .= "\n\"".$collab->reject_note.'"';
         }
         $retryAt = $collab->retryAt();
         $body .= $retryAt
-            ? "\n\nYou can ask again ".$retryAt->diffForHumans().'.'
-            : "\n\nYou can no longer send this person a request.";
+            ? "\nYou can ask again ".$retryAt->diffForHumans().'.'
+            : "\nYou can no longer send this person a request.";
 
         self::create([
             'sender_id' => $recipient->id,

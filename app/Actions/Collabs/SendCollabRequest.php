@@ -41,7 +41,7 @@ class SendCollabRequest
             Collab::create($attributes);
         }
 
-        Message::collabInvite($sender, $recipient, $message);
+        Message::collabInvite($sender, $recipient);
 
         return null;
     }

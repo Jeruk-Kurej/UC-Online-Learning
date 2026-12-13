@@ -26,8 +26,8 @@ test('the request keeps the business and the optional message', function () {
 
     $this->actingAs($a)->post(route('collabs.store', $b), $pay + ['message' => 'Let us team up'])->assertSessionHas('success');
 
-    expect(Collab::sole()->only(['business_id', 'message']))->toBe(['business_id' => $pay['business_id'], 'message' => 'Let us team up'])
-        ->and(Message::sole()->body)->toContain('Let us team up');
+    expect(Collab::sole()->only(['business_id', 'message']))->toBe(['business_id' => $pay['business_id'], 'message' => 'Let us team up']);
+    $this->actingAs($b)->get(route('inbox.show', Message::sole()))->assertSee('Let us team up')->assertSee($pay['business_id'] ? 'Business:' : '');
 });
 
 test('entrepreneurs and intrapreneurs can ask each other', function () {
