@@ -3,7 +3,8 @@
 namespace App\Models;
 
 use App\Casts\CleanText;
-use App\Support\GoogleDrive;
+use App\Support\Initials;
+use App\Support\UserFiles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -62,9 +63,6 @@ use Illuminate\Support\Carbon;
  * @property-read array                      $activity_files
  * @property-read string                     $initials
  * @property-read bool                       $has_profile_photo
- * @property-read string|null                $profile_photo_thumb_url
- * @property-read string|null                $profile_photo_mini_url
- * @property-read string                     $role_label
  * @property-read string                     $directory_view
  * @property-read array                      $activity_gallery_urls
  * @property-read array                      $certification_files
@@ -79,6 +77,16 @@ use Illuminate\Support\Carbon;
 class User extends Authenticatable
 {
     use HasFactory, Notifiable, \App\Traits\HasImage, \App\Traits\HasSlug, \App\Traits\HasInitial, \App\Traits\HasWhatsAppLink, \App\Traits\OrdersNewestFirst;
+
+    // --- Account roles and career focus values ---
+
+    public const ROLE_USER = 'user';
+
+    public const ROLE_ADMIN = 'admin';
+
+    public const CAREER_ENTREPRENEUR = 'entrepreneur';
+
+    public const CAREER_INTRAPRENEUR = 'intrapreneur';
 
     protected $fillable = [
         // --- System ---
@@ -159,20 +167,12 @@ class User extends Authenticatable
 
     public function getProfilePhotoUrlAttribute($value)
     {
-        return $this->resolveImage($value, 'profile');
+        return $this->resolveImage($value);
     }
 
-    public function getActivitiesDocUrlAttribute($value)
+    public function getActivitiesDocUrlAttribute($value): array
     {
-        if (empty($value)) {
-            return [];
-        }
-        $decoded = json_decode($value, true);
-        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-            return $decoded;
-        }
-
-        return array_filter(array_map('trim', preg_split('/[;,]+/', $value)));
+        return UserFiles::activities($value);
     }
 
     public function setActivitiesDocUrlAttribute($value)
@@ -182,49 +182,22 @@ class User extends Authenticatable
 
     public function getActivityFilesAttribute(): array
     {
-        return array_map(fn (string $url) => $this->describeUploadedFile($url), array_values($this->activities_doc_url));
+        return UserFiles::editable($this->activities_doc_url);
     }
 
     public function getEditableCertificationFilesAttribute(): array
     {
-        return array_map(fn (string $url) => $this->describeUploadedFile($url), $this->certification_urls);
-    }
-
-    // --- A stored file as the upload lists of the profile forms show it: its address, an image preview when there is one, and its name ---
-
-    private function describeUploadedFile(string $url): array
-    {
-        $name = basename(parse_url($url, PHP_URL_PATH) ?? $url);
-        $previewUrl = null;
-
-        if (GoogleDrive::isDriveUrl($url)) {
-            $id = GoogleDrive::fileId($url);
-            $previewUrl = $id ? GoogleDrive::thumbnailUrl($id, 'w400') : null;
-        } elseif (in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-            $previewUrl = $url;
-        }
-
-        return ['url' => $url, 'previewUrl' => $previewUrl, 'name' => $name];
+        return UserFiles::editable($this->certification_urls);
     }
 
     public function getInitialsAttribute(): string
     {
-        return strtoupper(substr($this->name, 0, 1)).strtoupper(substr(explode(' ', $this->name)[1] ?? '', 0, 1));
+        return Initials::pair($this->name);
     }
 
     public function getHasProfilePhotoAttribute(): bool
     {
         return $this->isRealImage($this->profile_photo_url);
-    }
-
-    public function getProfilePhotoThumbUrlAttribute(): ?string
-    {
-        return storage_image_url($this->profile_photo_url, ['width' => 300, 'height' => 300, 'crop' => 'thumb', 'quality' => 'auto', 'fetch_format' => 'auto']);
-    }
-
-    public function getProfilePhotoMiniUrlAttribute(): ?string
-    {
-        return storage_image_url($this->profile_photo_url, ['width' => 150, 'height' => 150, 'crop' => 'thumb']);
     }
 
     /**
@@ -244,33 +217,19 @@ class User extends Authenticatable
         return str_starts_with($this->linkedin, 'http') ? $this->linkedin : 'https://linkedin.com/in/'.$this->linkedin;
     }
 
-    public function getRoleLabelAttribute(): string
-    {
-        return match ($this->role ?? '') {
-            'admin' => 'Administrator',
-            'alumni' => 'UCO Alumni',
-            'student' => 'UCO Student',
-            default => ucfirst($this->role ?? 'Member'),
-        };
-    }
-
     public function getDirectoryViewAttribute(): string
     {
         return match (true) {
-            $this->isIntrapreneur() => 'intrapreneur',
-            $this->isEntrepreneur() => 'entrepreneur',
-            $this->companies->isNotEmpty() => 'intrapreneur',
-            default => 'entrepreneur',
+            $this->isIntrapreneur() => self::CAREER_INTRAPRENEUR,
+            $this->isEntrepreneur() => self::CAREER_ENTREPRENEUR,
+            $this->companies->isNotEmpty() => self::CAREER_INTRAPRENEUR,
+            default => self::CAREER_ENTREPRENEUR,
         };
     }
 
     public function getActivityGalleryUrlsAttribute(): array
     {
-        return collect($this->activities_doc_url)->map(function ($url) {
-            $id = GoogleDrive::isDriveUrl($url) ? GoogleDrive::fileId($url) : null;
-
-            return $id ? GoogleDrive::viewUrl($id) : $url;
-        })->values()->all();
+        return UserFiles::gallery($this->activities_doc_url);
     }
 
     /**
@@ -278,53 +237,12 @@ class User extends Authenticatable
      */
     public function getCertificationUrlsAttribute(): array
     {
-        if (! $this->expertise_certification_url) {
-            return [];
-        }
-
-        return array_values(array_filter(array_map('trim', preg_split('/[;,]+/', $this->expertise_certification_url))));
+        return array_values(UserFiles::splitLinks($this->expertise_certification_url));
     }
 
     public function getCertificationFilesAttribute(): array
     {
-        return array_map(fn (string $url) => $this->describeCertificationFile($url), $this->certification_urls);
-    }
-
-    // --- How a certification link is previewed: Drive and PDF files as documents, Cloudinary PDFs as their JPG rendering ---
-
-    private function describeCertificationFile(string $url): array
-    {
-        $file = ['originalUrl' => $url, 'previewUrl' => $url, 'isPdf' => false, 'isImage' => false, 'isGoogleDrive' => false, 'driveId' => null];
-
-        if (GoogleDrive::isDriveUrl($url)) {
-            $file['isGoogleDrive'] = true;
-            if ($id = GoogleDrive::fileId($url)) {
-                $file['driveId'] = $id;
-                $file['previewUrl'] = GoogleDrive::previewUrl($id);
-            }
-            $file['isPdf'] = true;
-
-            return $file;
-        }
-
-        $extension = strtolower(pathinfo(parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
-        if ($extension === 'pdf') {
-            $file['isPdf'] = true;
-        } elseif (in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'])) {
-            $file['isImage'] = true;
-        } elseif (str_contains(strtolower($url), '.pdf')) {
-            $file['isPdf'] = true;
-        } else {
-            $file['isImage'] = true;
-        }
-
-        if ($file['isPdf'] && str_contains($url, 'cloudinary.com')) {
-            $file['isPdf'] = false;
-            $file['isImage'] = true;
-            $file['previewUrl'] = preg_replace('/\.pdf$/i', '.jpg', $url);
-        }
-
-        return $file;
+        return array_map(UserFiles::certificate(...), $this->certification_urls);
     }
 
     // --- Relationships ---
@@ -401,17 +319,22 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isPublic(): bool
+    {
+        return $this->is_visible && ! $this->isAdmin();
     }
 
     public function isEntrepreneur(): bool
     {
-        return strtolower($this->current_status ?? '') === 'entrepreneur';
+        return strtolower($this->current_status ?? '') === self::CAREER_ENTREPRENEUR;
     }
 
     public function isIntrapreneur(): bool
     {
-        return strtolower($this->current_status ?? '') === 'intrapreneur';
+        return strtolower($this->current_status ?? '') === self::CAREER_INTRAPRENEUR;
     }
 
     public function getFullTitledNameAttribute(): string
@@ -426,14 +349,41 @@ class User extends Authenticatable
 
     // --- Scopes ---
 
-    public function scopeNonAdmins($query)
+    public function scopeAdmins(Builder $query): Builder
     {
-        return $query->where('role', '!=', 'admin');
+        return $query->where('role', self::ROLE_ADMIN);
     }
 
-    public function scopeWithTestimony($query)
+    public function scopeNonAdmins(Builder $query): Builder
     {
-        return $query->whereNotNull('testimony')->where('testimony', '!=', '');
+        return $query->where('role', '!=', self::ROLE_ADMIN);
+    }
+
+    public function scopePublic(Builder $query): Builder
+    {
+        return $query->where('is_visible', true)->nonAdmins();
+    }
+
+    public function scopeCareer(Builder $query, string ...$statuses): Builder
+    {
+        $normalised = array_map(fn (string $status) => strtolower($status), $statuses);
+        if ($normalised === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return count($normalised) === 1
+            ? $query->whereRaw('LOWER(current_status) = ?', $normalised)
+            : $query->whereRaw('LOWER(current_status) IN ('.implode(', ', array_fill(0, count($normalised), '?')).')', $normalised);
+    }
+
+    public function scopeFilledColumn(Builder $query, string $column): Builder
+    {
+        return $query->whereNotNull($column)->where($column, '!=', '');
+    }
+
+    public function scopeWithTestimony(Builder $query): Builder
+    {
+        return $query->filledColumn('testimony');
     }
 
     /**
@@ -460,6 +410,6 @@ class User extends Authenticatable
             return true;
         }
 
-        return $viewer !== null && $this->collabStatusWith($viewer) === 'accepted';
+        return $viewer !== null && $this->collabStatusWith($viewer) === Collab::STATUS_ACCEPTED;
     }
 }

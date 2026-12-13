@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Ui;
 
+use App\Support\Initials;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
@@ -16,7 +17,7 @@ class Thumb extends Component
 
     public function __construct(public ?string $src = null, string $name = '', public string $size = 'h-12 w-12', bool $round = false)
     {
-        $this->initial = mb_strtoupper(mb_substr(trim($name), 0, 1));
+        $this->initial = Initials::first($name);
         $this->shapeClass = $round ? 'rounded-full' : 'rounded-md';
     }
 

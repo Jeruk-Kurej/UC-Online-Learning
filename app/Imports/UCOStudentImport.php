@@ -2,11 +2,12 @@
 
 namespace App\Imports;
 
+use App\Models\Business;
 use App\Models\Category;
 use App\Models\User;
+use App\Support\ImportProgress;
 use App\Support\StartingPassword;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToArray;
@@ -90,8 +91,6 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
 
     protected $skippedCount = 0;
 
-    protected $errors = [];
-
     public function __construct($importId = null)
     {
         $this->importId = $importId;
@@ -147,7 +146,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             }
 
             $this->successCount++;
-            $this->updateProgress('success');
+            $this->updateProgress(true);
         } catch (\Exception $e) {
             $this->skip("Exception: {$this->safeMessage($e)}");
             Log::error("[UCOStudentImport] Error: {$this->safeMessage($e)}", ['exception' => $e::class]);
@@ -262,7 +261,7 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'academic_heritage' => $studentYear ? 'Join UC Online '.$studentYear : null,
             'logo_url' => $rawLogoUrl,
             'type' => 'entrepreneur',
-            'approval_status' => 'approved',
+            'approval_status' => Business::APPROVAL_APPROVED,
             'is_visible' => true,
         ], fn ($v) => $v !== null));
 
@@ -347,8 +346,9 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
      */
     protected function completedLogLine(): string
     {
-        $success = $this->importId ? (int) Cache::get("import_{$this->importId}_success", 0) : $this->successCount;
-        $skipped = $this->importId ? (int) Cache::get("import_{$this->importId}_skipped", 0) : $this->skippedCount;
+        ['success' => $success, 'skipped' => $skipped] = $this->importId
+            ? ImportProgress::counts($this->importId)
+            : ['success' => $this->successCount, 'skipped' => $this->skippedCount];
 
         return "[UCOStudentImport] Done: {$success} ok, {$skipped} skipped";
     }

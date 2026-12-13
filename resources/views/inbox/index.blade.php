@@ -50,17 +50,13 @@
                 <ul class="space-y-3">
                     @foreach ($sentCollabs as $collab)
                         <li class="card flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div class="flex items-center gap-4">
-                                <x-ui.thumb :src="$collab->recipient->profile_photo_url" :name="$collab->recipient->name" size="h-14 w-14" round class="text-xl" />
-                                <div class="min-w-0">
-                                    <a href="{{ route('users.show', $collab->recipient) }}" class="block text-lg font-semibold text-brand-900 hover:underline">{{ $collab->recipient->name }}</a>
-                                    <p class="text-sm text-gray-600">{{ $collab->recipient->major ?? 'UC student' }}. Sent {{ $collab->created_at->format('j M Y') }}</p>
-                                </div>
-                            </div>
+                            <x-people.person-row :person="$collab->recipient">
+                                <p class="text-sm text-gray-600">{{ $collab->recipient->major ?? 'UC student' }}. Sent {{ $collab->created_at->format('j M Y') }}</p>
+                            </x-people.person-row>
                             <div>
-                                @if ($collab->status === 'pending')
+                                @if ($collab->isPending())
                                     <span class="badge badge-warning text-sm"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Waiting for an answer</span>
-                                @elseif ($collab->status === 'accepted')
+                                @elseif ($collab->isAccepted())
                                     <span class="badge badge-success text-sm"><i class="bi bi-check-circle" aria-hidden="true"></i> Connected</span>
                                 @else
                                     <span class="badge badge-danger text-sm"><i class="bi bi-x-circle" aria-hidden="true"></i> Declined</span>

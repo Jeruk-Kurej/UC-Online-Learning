@@ -6,7 +6,6 @@ use App\Models\Company;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
@@ -16,14 +15,14 @@ class CompanyAchievementController extends Controller
 {
     public function create(Company $company): View
     {
-        $this->authorizeManage($company);
+        $this->authorize('manageAchievements', $company);
 
         return view('work-profiles.add-achievement', compact('company'));
     }
 
     public function store(Company $company, Request $request): RedirectResponse|JsonResponse
     {
-        $this->authorizeManage($company);
+        $this->authorize('manageAchievements', $company);
 
         $this->validate($request, [
             'achievement' => 'required|string|max:500',
@@ -57,7 +56,7 @@ class CompanyAchievementController extends Controller
      */
     public function destroy(Company $company, Request $request): RedirectResponse|JsonResponse
     {
-        $this->authorizeManage($company);
+        $this->authorize('manageAchievements', $company);
 
         $this->validate($request, [
             'index' => 'required|integer|min:0',
@@ -77,21 +76,6 @@ class CompanyAchievementController extends Controller
 
         $message = $found ? 'Achievement deleted successfully!' : 'This list changed in the meantime. Nothing was deleted; check the list and try again.';
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => $found,
-                'message' => $message,
-                'achievements' => $company->achievements_list ?? [],
-            ]);
-        }
-
-        return back()->with($found ? 'success' : 'error', $message);
-    }
-
-    // --- Access ---
-
-    private function authorizeManage(Company $company): void
-    {
-        abort_unless($company->canBeManagedBy(Auth::user()), 403, 'Unauthorized.');
+        return $this->reply($request, $message, $found, ['achievements' => $company->achievements_list], failureStatus: 200);
     }
 }

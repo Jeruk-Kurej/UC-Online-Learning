@@ -4,7 +4,6 @@ use App\Models\Business;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
@@ -15,8 +14,7 @@ function userWorld(): array
 {
     Storage::fake('public');
     Storage::fake('local');
-    $pdo = DB::connection()->getPdo();
-    $pdo->sqliteCreateFunction('REGEXP', fn ($pattern, $value) => (int) preg_match('/'.$pattern.'/', (string) $value), 2);
+    withSqliteRegexp();
 
     $admin = User::factory()->admin()->create(['name' => 'Admin Person']);
     $student = User::factory()->create(['name' => 'Student Person', 'is_visible' => true]);
@@ -79,7 +77,9 @@ test('admin creates a user with a hashed password and assigned businesses', func
     $w = userWorld();
     $business = Business::create(['user_id' => $w['student']->id, 'name' => 'Handed Over']);
 
-    $this->actingAs($w['admin'])->get(route('users.create'))->assertOk()->assertViewHas(['availableBusinesses', 'provinces']);
+    $this->actingAs($w['admin'])->get(route('users.create'))->assertOk()
+        ->assertViewHas('availableBusinesses', fn ($list) => $list->modelKeys() === [$business->id])
+        ->assertViewMissing('ownedBusinessIds')->assertViewMissing('provinces');
     $this->actingAs($w['admin'])->post(route('users.store'), userPayload(['owned_businesses' => [$business->id]]))
         ->assertRedirect(route('users.index'))
         ->assertSessionHas('success', "Success! The profile for 'New Person' has been created.");
@@ -122,7 +122,8 @@ test('update keeps the password unless given and moves business ownership', func
 
     $this->actingAs($w['admin'])->get(route('users.edit', $target))->assertOk()
         ->assertViewHas('userToEdit', fn ($u) => $u->is($target))
-        ->assertViewHas('ownedBusinessIds', [$kept->id, $dropped->id]);
+        ->assertViewHas('availableBusinesses', fn ($list) => $list->modelKeys() === [$gained->id])
+        ->assertViewMissing('ownedBusinessIds')->assertViewMissing('provinces');
 
     $this->actingAs($w['admin'])->put(route('users.update', $target), userPayload([
         'name' => 'Target Renamed', 'email' => 'target@example.com', 'password' => null, 'password_confirmation' => null,
@@ -272,10 +273,6 @@ test('a profile opens by slug or by id and lists only approved, visible business
     $this->get('/nobody-here')->assertNotFound();
 });
 
-test('the google drive helper redirects to drive', function () {
-    $this->get('/google-drive-image/abc123')->assertRedirect('https://drive.google.com/uc?export=view&id=abc123');
-});
-
 // --- Profile form data ---
 
 test('activity files describe each stored document with a preview when one exists', function () {
@@ -293,7 +290,7 @@ test('activity files describe each stored document with a preview when one exist
         ->and(User::factory()->create(['activities_doc_url' => null])->activity_files)->toBe([]);
 });
 
-test('profile page data: gallery links, certificate previews, role label and photo checks', function () {
+test('profile page data: gallery links, certificate previews and photo checks', function () {
     $user = User::factory()->create([
         'role' => 'user',
         'activities_doc_url' => 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view;/storage/a.png',
@@ -308,7 +305,6 @@ test('profile page data: gallery links, certificate previews, role label and pho
             ['/files/d.PDF', true, false, false],
             ['https://example.com/e', false, true, false],
         ])
-        ->and($user->role_label)->toBe('User')
         ->and($user->has_profile_photo)->toBeFalse()
         ->and(User::factory()->create(['profile_photo_url' => 'https://example.com/p.png'])->has_profile_photo)->toBeTrue();
 });

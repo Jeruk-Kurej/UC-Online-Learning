@@ -53,3 +53,21 @@ test('an empty page uses the defaults in the editor', function () {
     $sections = editorSections($this->actingAs($admin)->get(route('pages.edit', $page)));
     expect(count($sections))->toBe(2)->and($sections[1]['cards'][1]['icon'])->toBe('bi-rocket-takeoff');
 });
+
+test('the editor receives section type labels from Page::SECTION_TYPES', function () {
+    $page = Page::create(['slug' => 'about', 'title' => 'About', 'content_json' => null]);
+    $admin = User::factory()->admin()->create();
+
+    expect(Page::sectionTypeLabels())->toBe([
+        'hero' => 'Page title',
+        'feature_cards' => 'Cards',
+        'stats_grid' => 'Numbers',
+        'text_block' => 'Text',
+        'cta_banner' => 'Call to action',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('pages.edit', $page))
+        ->assertOk()
+        ->assertViewHas('sectionTypeLabels', Page::sectionTypeLabels());
+});

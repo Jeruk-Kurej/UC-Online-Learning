@@ -2,20 +2,7 @@
 @props(['business', 'offering', 'canManage'])
 
 <article class="card flex h-full flex-col overflow-hidden !p-0">
-    <button type="button" class="flex flex-1 flex-col text-left" aria-label="Show details of {{ $offering->name }}"
-            @click="openDetailModal({
-                name: {{ Js::from($offering->name) }},
-                description: {{ Js::from($offering->description) }},
-                price: {{ Js::from($offering->price) }},
-                price_type: {{ Js::from($offering->price_type) }},
-                photo_url: {{ Js::from($offering->has_photo ? $offering->photo_url : null) }},
-                photo_caption: {{ Js::from($offering->photo_caption) }},
-                formatted_price: {{ Js::from($offering->formatted_price) }},
-                price_text: {{ Js::from($offering->price_text) }},
-                price_type_label: {{ Js::from($offering->price_type_label) }},
-                whatsapp_link: {{ Js::from($business->whatsappLinkFor($offering)) }},
-                type: {{ Js::from($offering->type) }}
-            })">
+    <button type="button" class="flex flex-1 flex-col text-left" aria-label="Show details of {{ $offering->name }}" @click="openDetailModal(@js($offering->detailPayload($business)))">
         <span class="relative flex aspect-square w-full items-center justify-center overflow-hidden border-b border-line bg-gray-50">
             <i class="bi bi-image text-4xl text-gray-400" aria-hidden="true"></i>
             @if ($offering->has_photo)

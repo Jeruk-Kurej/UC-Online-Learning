@@ -35,41 +35,49 @@ function showFeaturedAvailability(row) {
     }
 }
 
-const handlers = {
-    status(row, data) {
-        showVisibility(row, data.is_visible);
-        const feature = row.querySelector('[data-featured-button]');
-        if (feature) showFeatured(feature, data.is_featured);
-        showFeaturedAvailability(row);
-    },
-    featured(row, data) {
-        const feature = row.querySelector('[data-featured-button]');
-        if (feature) showFeatured(feature, data.is_featured);
-    },
-};
+function updateCounter({ selector, fallback }, featured) {
+    const counter = document.querySelector(selector);
+    if (!counter) return;
 
-async function submitRowToggle(form) {
-    const row = form.closest('[data-user-row]');
-    const button = form.querySelector('button');
-    button.disabled = true;
+    const count = parseInt(counter.textContent, 10);
+    const current = Number.isNaN(count) ? fallback : count;
+    counter.textContent = featured ? current + 1 : Math.max(0, current - 1);
+}
 
-    try {
-        const data = await readJsonOrThrow(
-            await sendJson(form.action, 'POST', undefined, { 'X-Requested-With': 'XMLHttpRequest' }),
-        );
-        handlers[form.dataset.rowToggle](row, data);
-        window.showToast(data.message, 'success');
-        window.dispatchEvent(new CustomEvent('ajax-update-stats'));
-    } catch (error) {
+const userToggle = {
+    notify: (message, type) => window.showToast(message, type),
+    onError(error) {
         window.showToast(
             typeof error?.message === 'string' && error.success === false
                 ? error.message
                 : 'Could not save the change. Try again.',
             'error',
         );
+    },
+};
+
+export async function submitToggle(button, url, { counter, notify, onError }, row = null) {
+    if (!row && button.disabled) return;
+    button.disabled = true;
+
+    try {
+        const data = await readJsonOrThrow(
+            await sendJson(url, 'POST', undefined, { 'X-Requested-With': 'XMLHttpRequest' }),
+        );
+
+        const changesVisibility = button.hasAttribute('data-status-button');
+        if (changesVisibility) showVisibility(row, data.is_visible);
+        const feature = row ? row.querySelector('[data-featured-button]') : button;
+        if (feature) showFeatured(feature, data.is_featured);
+        if (changesVisibility) showFeaturedAvailability(row);
+        if (counter) updateCounter(counter, data.is_featured);
+        notify(data.message, 'success');
+        if (row) window.dispatchEvent(new CustomEvent('ajax-update-stats'));
+    } catch (error) {
+        onError(error);
     } finally {
         button.disabled = false;
-        showFeaturedAvailability(row);
+        if (row) showFeaturedAvailability(row);
     }
 }
 
@@ -78,7 +86,7 @@ export default function registerRowToggles() {
         const form = event.target;
         if (form instanceof HTMLFormElement && form.dataset.rowToggle) {
             event.preventDefault();
-            submitRowToggle(form);
+            submitToggle(form.querySelector('button'), form.action, userToggle, form.closest('[data-user-row]'));
         }
     });
 }

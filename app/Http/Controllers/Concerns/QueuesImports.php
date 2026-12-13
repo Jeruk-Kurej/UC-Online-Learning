@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Factories\ImporterFactory;
 use App\Imports\UCOStudentImport;
+use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -36,21 +40,47 @@ trait QueuesImports
         return [$importId, $importer instanceof UCOStudentImport ? 'UCO Student Profile' : 'Form Response'];
     }
 
-    private function importQueuedJson(string $importId, string $format, string $message): JsonResponse
+    /**
+     * The two admin import actions keep their own session key, texts and replies to a request without JSON; the
+     * page's import card always asks for JSON, so those redirects only answer a request made some other way.
+     *
+     * @param  Closure(string $format): string  $queuedText
+     * @param  Closure(string $importId, string $format): RedirectResponse  $queuedRedirect
+     * @param  Closure(\Exception $e): RedirectResponse  $failedRedirect
+     */
+    private function startImport(Request $request, string $sessionKey, string $logLabel, Closure $queuedText, Closure $queuedRedirect, Closure $failedRedirect): RedirectResponse|JsonResponse
     {
-        return new JsonResponse([
-            'success' => true,
-            'importId' => $importId,
-            'format' => $format,
-            'message' => $message,
-        ]);
-    }
+        try {
+            $file = $request->file('file');
 
-    private function importFailedJson(\Exception $e): JsonResponse
-    {
-        return new JsonResponse([
-            'success' => false,
-            'message' => 'Import failed: '.$e->getMessage(),
-        ], 500);
+            if (! $file instanceof UploadedFile) {
+                throw new \RuntimeException('No valid file was uploaded.');
+            }
+
+            [$importId, $format] = $this->queueImport($file);
+
+            session([$sessionKey => $importId]);
+
+            if ($request->wantsJson()) {
+                return new JsonResponse([
+                    'success' => true,
+                    'importId' => $importId,
+                    'format' => $format,
+                    'message' => $queuedText($format),
+                ]);
+            }
+
+            return $queuedRedirect($importId, $format);
+        } catch (\Exception $e) {
+            Log::error($logLabel.': '.$e->getMessage());
+            if ($request->wantsJson()) {
+                return new JsonResponse([
+                    'success' => false,
+                    'message' => 'Import failed: '.$e->getMessage(),
+                ], 500);
+            }
+
+            return $failedRedirect($e);
+        }
     }
 }

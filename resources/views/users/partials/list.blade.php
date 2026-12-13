@@ -16,15 +16,11 @@
             @forelse ($users as $user)
                 <tr data-user-row data-visible="{{ $user->is_visible ? '1' : '0' }}">
                     <td data-label="">
-                        <div class="flex min-w-0 items-center gap-3 text-left">
-                            <x-ui.thumb :src="$user->has_profile_photo ? $user->profile_photo_url : null" :name="$user->name" size="h-10 w-10" round class="text-base" />
-                            <div class="min-w-0">
-                                <p class="truncate font-semibold text-gray-900">{{ $user->name }}</p>
-                                @if ($user->major || $user->nis)
-                                    <p class="truncate text-sm text-gray-600">{{ collect([$user->major, $user->nis])->filter()->implode(', ') }}</p>
-                                @endif
-                            </div>
-                        </div>
+                        <x-people.person-row :person="$user" variant="admin">
+                            @if ($user->major || $user->nis)
+                                <p class="truncate text-sm text-gray-600">{{ collect([$user->major, $user->nis])->filter()->implode(', ') }}</p>
+                            @endif
+                        </x-people.person-row>
                     </td>
                     <td data-label="Email"><span class="break-all">{{ $user->email }}</span></td>
                     <td data-label="Student status"><span class="badge {{ $user->student_status === 'alumni' ? 'badge-info' : 'badge-neutral' }}">{{ ucfirst((string) $user->student_status) }}</span></td>
@@ -34,14 +30,12 @@
                     <td data-label="Actions">
                         <div class="flex flex-wrap justify-end gap-2 md:flex-nowrap">
                             <a href="{{ route('users.show', $user) }}" class="btn btn-secondary btn-sm">View</a>
-                            @if (auth()->user()?->isAdmin())
-                                <a href="{{ route('users.edit', $user) }}" class="btn btn-secondary btn-sm">Edit</a>
-                                @if (auth()->id() !== $user->id)
-                                    <form action="{{ route('users.toggle-status', $user) }}" method="POST" data-row-toggle="status">
-                                        @csrf
-                                        <button type="submit" data-status-button class="btn btn-sm {{ $user->is_visible ? 'btn-danger-outline' : 'btn-secondary' }}">{{ $user->is_visible ? 'Hide' : 'Show' }}</button>
-                                    </form>
-                                @endif
+                            <a href="{{ route('users.edit', $user) }}" class="btn btn-secondary btn-sm">Edit</a>
+                            @if (auth()->id() !== $user->id)
+                                <form action="{{ route('users.toggle-status', $user) }}" method="POST" data-row-toggle="status">
+                                    @csrf
+                                    <button type="submit" data-status-button class="btn btn-sm {{ $user->is_visible ? 'btn-danger-outline' : 'btn-secondary' }}">{{ $user->is_visible ? 'Hide' : 'Show' }}</button>
+                                </form>
                             @endif
                         </div>
                     </td>

@@ -20,7 +20,7 @@
                             <x-slot:badges>
                                 <x-business.status-pill :item="$b" />
 
-                                @if ($b->is_featured && $b->status === 'approved')
+                                @if ($b->is_featured && $b->isApproved())
                                     <span class="badge badge-info"><i class="bi bi-star" aria-hidden="true"></i> Featured on the home page</span>
                                 @endif
                             </x-slot:badges>

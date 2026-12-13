@@ -21,8 +21,7 @@
     </div>
 
     {{-- --- Details dialog --- --}}
-    <div x-show="showDetailModal" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="import-details-title">
-        <div class="modal-backdrop" @click="status === 'completed' || status === 'failed' ? dismiss() : minimize()"></div>
+    <x-ui.modal open="showDetailModal" aria-labelledby="import-details-title" class="z-[60] flex items-center justify-center p-4" :escape="false" on-backdrop="status === 'completed' || status === 'failed' ? dismiss() : minimize()">
 
         <div class="modal-panel flex max-h-[90vh] max-w-2xl flex-col">
             <div class="mb-4 flex items-start justify-between gap-4">
@@ -82,5 +81,5 @@
                 </div>
             </div>
         </div>
-    </div>
+    </x-ui.modal>
 </div>

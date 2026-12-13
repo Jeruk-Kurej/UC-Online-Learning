@@ -1,11 +1,11 @@
-import TomSelect from 'tom-select/dist/js/tom-select.complete.js';
+import { searchableSelect } from '../lib/tom-select';
 
 // --- Plain searchable selects ---
 // <select data-tom-select="Placeholder text">
 
 function initPlainSelects() {
     document.querySelectorAll('select[data-tom-select]').forEach((select) => {
-        new TomSelect(select, { create: false, placeholder: select.dataset.tomSelect, searchField: ['text'] });
+        searchableSelect(select, { placeholder: select.dataset.tomSelect });
     });
 }
 
@@ -18,8 +18,7 @@ function initRegionPairs() {
     document.querySelectorAll('select[data-region-province]').forEach((provinceElement) => {
         const cityElement = document.querySelector(provinceElement.dataset.regionCity);
 
-        const citySelect = new TomSelect(cityElement, {
-            create: false,
+        const citySelect = searchableSelect(cityElement, {
             placeholder: cityElement.dataset.regionCityPlaceholder,
             searchField: ['name'],
             valueField: 'id',
@@ -30,10 +29,8 @@ function initRegionPairs() {
             citySelect.disable();
         }
 
-        new TomSelect(provinceElement, {
-            create: false,
+        searchableSelect(provinceElement, {
             placeholder: 'Select Province',
-            searchField: ['text'],
             onChange(value) {
                 citySelect.clear();
                 citySelect.clearOptions();

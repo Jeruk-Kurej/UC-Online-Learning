@@ -1,6 +1,5 @@
 {{-- --- Product / service detail dialog, filled by openDetailModal() (businessShowPage) --- --}}
-<div x-show="detailModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-labelledby="detail-title" @keydown.escape.window="detailModalOpen = false">
-    <div class="fixed inset-0 bg-black/60" @click="detailModalOpen = false"></div>
+<x-ui.modal open="detailModalOpen" aria-labelledby="detail-title" class="z-50 flex items-center justify-center overflow-y-auto p-4" backdrop-class="fixed inset-0 bg-black/60">
 
     <div class="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-line bg-white shadow-xl md:flex-row">
         {{-- --- Picture --- --}}
@@ -41,4 +40,4 @@
             </div>
         </div>
     </div>
-</div>
+</x-ui.modal>

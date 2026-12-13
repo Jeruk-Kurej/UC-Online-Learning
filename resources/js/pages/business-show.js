@@ -19,7 +19,7 @@ function businessShowPage() {
     };
 }
 
-// --- Scroll position kept across reloads caused by forms and action buttons on this page ---
+// --- Scroll position kept across reloads caused by forms on this page ---
 
 function restoreScrollPosition() {
     const scrollPos = sessionStorage.getItem('uco_business_scroll_pos');
@@ -37,13 +37,8 @@ function restoreScrollPosition() {
         sessionStorage.setItem('uco_business_scroll_pos', window.scrollY);
     };
 
-    document.querySelectorAll('form, .btn-save-scroll').forEach((el) => {
+    document.querySelectorAll('form').forEach((el) => {
         el.addEventListener('submit', saveScrollPos);
-        el.addEventListener('click', (e) => {
-            if (e.currentTarget.tagName === 'A' || e.currentTarget.tagName === 'BUTTON') {
-                saveScrollPos();
-            }
-        });
     });
 }
 

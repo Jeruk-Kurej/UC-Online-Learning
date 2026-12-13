@@ -7,7 +7,7 @@ use App\Models\User;
 
 function workProfileWithAchievements(User $owner): Company
 {
-    return Company::create(['user_id' => $owner->id, 'name' => 'Maju Corp', 'is_visible' => true, 'approval_status' => 'approved', 'achievement' => "- Raised sales by 20%\n- Opened two branches"]);
+    return Company::factory()->for($owner)->approved()->create(['name' => 'Maju Corp', 'achievement' => "- Raised sales by 20%\n- Opened two branches"]);
 }
 
 test('the achievements list is handed to its script as data, for visitors and for the owner', function () {

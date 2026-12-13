@@ -37,10 +37,6 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
 
     protected $importType = null;
 
-    protected $errors = [];
-
-    protected $successCount = 0;
-
     protected $skippedCount = 0;
 
     private static bool $debugKeysDumped = false;
@@ -105,8 +101,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
                 $this->importCompany($user, strtoupper(trim($companyName)), $row);
             }
 
-            $this->successCount++;
-            $this->updateProgress('success');
+            $this->updateProgress(true);
 
             return $user;
         } catch (\Exception $e) {
@@ -366,7 +361,7 @@ class FormResponseImport implements ShouldQueue, SkipsEmptyRows, ToModel, WithCh
             'business_legality' => $this->col($row, 'business_legality'),
             'product_legality' => $this->col($row, 'product_legality'),
             'type' => 'entrepreneur',
-            'approval_status' => 'approved',
+            'approval_status' => Business::APPROVAL_APPROVED,
             'is_visible' => true,
         ];
     }

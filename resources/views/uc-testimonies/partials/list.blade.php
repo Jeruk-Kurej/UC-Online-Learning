@@ -1,19 +1,15 @@
 <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
     @forelse ($users as $user)
-        <article class="card flex h-full flex-col gap-4" id="testimony-card-{{ $user->id }}">
-            <div class="flex items-start gap-4">
-                <x-ui.thumb :src="$user->profile_photo_url" :name="$user->name" size="h-14 w-14" round class="text-xl" />
-                <div class="min-w-0 flex-1">
-                    <a href="{{ route('users.show', $user) }}" class="block truncate text-lg font-semibold text-brand-900 hover:underline">{{ $user->name }}</a>
-                    <p class="truncate text-sm text-gray-600">{{ $user->current_status ?? 'Member' }}{{ $user->major ? ', ' . $user->major : '' }}</p>
-                    <p class="mt-1"><x-admin.visibility-badge :visible="$user->is_visible" /></p>
-                </div>
-            </div>
+        <article class="card flex h-full flex-col gap-4">
+            <x-people.person-row :person="$user" variant="testimony">
+                <p class="truncate text-sm text-gray-600">{{ $user->current_status ?? 'Member' }}{{ $user->major ? ', ' . $user->major : '' }}</p>
+                <p class="mt-1"><x-admin.visibility-badge :visible="$user->is_visible" /></p>
+            </x-people.person-row>
 
             <blockquote class="flex-1 text-base text-gray-800">&ldquo;{{ Str::limit($user->testimony, 200) }}&rdquo;</blockquote>
 
             <div class="border-t border-line pt-4">
-                <x-admin.featured-button type="button" :visible="$user->is_visible" :featured="$user->is_featured_testimony" data-user-id="{{ $user->id }}" data-testimony-featured-toggle="{{ route('uc-testimonies.toggle-featured', $user, false) }}" />
+                <x-admin.featured-toggle button-only :visible="$user->is_visible" :featured="$user->is_featured_testimony" data-user-id="{{ $user->id }}" :action="route('uc-testimonies.toggle-featured', $user, false)" />
             </div>
         </article>
     @empty

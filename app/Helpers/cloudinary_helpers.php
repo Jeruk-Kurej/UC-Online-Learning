@@ -66,13 +66,8 @@ if (! function_exists('storage_image_url')) {
     /**
      * Return a storage-backed image URL. If the app uses Cloudinary as the filesystem disk,
      * generate a Cloudinary transformed URL. Otherwise, fall back to Storage::url().
-     *
-     * @param  array  $options
      */
-    /**
-     * @param  array|string|null  $options  Either an options array or a preset name string
-     */
-    function storage_image_url(?string $path, $options = []): ?string
+    function storage_image_url(?string $path, array $options = []): ?string
     {
         if (! $path) {
             return null;
@@ -80,30 +75,6 @@ if (! function_exists('storage_image_url')) {
 
         if (is_full_image_url($path)) {
             return $path;
-        }
-
-        $preset = null;
-        if (is_string($options) && $options !== '') {
-            $preset = $options;
-            $options = [];
-        }
-        if (is_array($options) && array_key_exists('preset', $options)) {
-            $preset = $options['preset'];
-            unset($options['preset']);
-        }
-
-        // --- Presets: named transform sets used across views ---
-        $presets = [
-            'hero' => ['width' => 1400, 'height' => 420, 'crop' => 'fit', 'quality' => 'auto', 'fetch_format' => 'auto'],
-            'gallery_full' => ['width' => 1200, 'height' => 720, 'quality' => 'auto', 'fetch_format' => 'auto'],
-            'gallery_thumb' => ['width' => 800, 'height' => 480, 'quality' => 'auto', 'fetch_format' => 'auto'],
-            'logo_thumb' => ['width' => 128, 'height' => 128, 'crop' => 'fit', 'quality' => 'auto', 'fetch_format' => 'auto'],
-            'profile_thumb' => ['width' => 128, 'height' => 128, 'crop' => 'fit', 'quality' => 'auto', 'fetch_format' => 'auto'],
-            'lqip' => ['width' => 20, 'quality' => 1, 'fetch_format' => 'auto'],
-        ];
-
-        if ($preset && isset($presets[$preset])) {
-            $options = array_merge($presets[$preset], $options ?: []);
         }
 
         try {

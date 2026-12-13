@@ -1,14 +1,12 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 // --- The stats refresh after an import writes into counters by id and fetches the stats address from the page ---
 
 function managerPage(): string
 {
-    // --- The page sorts enrollment years with MySQL's REGEXP; SQLite only has it when a function is registered ---
-    DB::connection()->getPdo()->sqliteCreateFunction('REGEXP', fn ($pattern, $value) => preg_match('/'.$pattern.'/', (string) $value) ? 1 : 0, 2);
+    withSqliteRegexp();
 
     return test()->actingAs(User::factory()->admin()->create())->get(route('users.index'))->assertOk()->getContent();
 }

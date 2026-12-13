@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\GoogleDrive;
 
 /**
  * Public profile pages of students and alumni.
  */
 class UserProfileController extends Controller
 {
+    use Concerns\PreparesCollabAction;
+
     public function show($user)
     {
         if (! $user instanceof User) {
@@ -18,7 +19,7 @@ class UserProfileController extends Controller
 
         // --- A hidden person, or an admin account, has no public profile; the person and admins still open it ---
         $viewer = auth()->user();
-        abort_unless(($user->is_visible && ! $user->isAdmin()) || $viewer?->is($user) || $viewer?->isAdmin(), 404);
+        abort_unless($user->isPublic() || $viewer?->is($user) || $viewer?->isAdmin(), 404);
 
         // --- The lists show what the public may open: approved and visible ventures only ---
         $user->load([
@@ -30,15 +31,7 @@ class UserProfileController extends Controller
 
         return view('users.show', [
             'user' => $user,
-            'collabStatus' => auth()->check() && auth()->id() !== $user->id ? auth()->user()->collabStatusWith($user) : null,
+            ...$this->collabActionData($user, $user->id),
         ]);
-    }
-
-    /**
-     * Proxy public Google Drive image/file download to bypass browser cookies and CORS issues.
-     */
-    public function proxyGoogleDriveImage($id)
-    {
-        return redirect(GoogleDrive::viewUrl($id));
     }
 }

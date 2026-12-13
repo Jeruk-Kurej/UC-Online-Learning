@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Models\Product;
-use App\Services\ImageOptimizerService;
 use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,7 +41,7 @@ abstract class OfferingController extends Controller
 
     public function create(Business $business): RedirectResponse|View
     {
-        $this->authorizeBusiness($business);
+        $this->authorize('manageOfferings', $business);
 
         if (! $this->offersType($business)) {
             return redirect()
@@ -55,7 +54,7 @@ abstract class OfferingController extends Controller
 
     public function store(Request $request, Business $business): RedirectResponse
     {
-        $this->authorizeBusiness($business);
+        $this->authorize('manageOfferings', $business);
 
         $validated = $request->validate($this->rules($this->photoRequiredOnCreate()));
         $validated['business_id'] = $business->id;
@@ -109,18 +108,11 @@ abstract class OfferingController extends Controller
 
     // --- Guards ---
 
-    private function authorizeBusiness(Business $business): void
-    {
-        if (! $business->canBeManagedBy(request()->user())) {
-            abort(403, 'Unauthorized action.');
-        }
-    }
-
     private function authorizeOffering(Business $business): Product
     {
         $offering = Product::findOrFail(request()->route($this->type()));
 
-        $this->authorizeBusiness($business);
+        $this->authorize('manageOfferings', $business);
 
         if ($offering->business_id !== $business->id || $offering->type !== $this->type()) {
             abort(404);
@@ -145,9 +137,7 @@ abstract class OfferingController extends Controller
 
     private function storePhoto(UploadedFile $photo): string
     {
-        app(ImageOptimizerService::class)->optimizeUploadedFile($photo);
-
-        return app(UploadStorage::class)->store($photo, $this->folder());
+        return app(UploadStorage::class)->storeImage($photo, $this->folder());
     }
 
     private function deletePhoto(Product $offering): void

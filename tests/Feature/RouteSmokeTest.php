@@ -8,17 +8,13 @@ use App\Models\Message;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 // --- World ---
 
 function smokeWorld(): array
 {
-    $pdo = DB::connection()->getPdo();
-    if (DB::connection()->getDriverName() === 'sqlite') {
-        $pdo->sqliteCreateFunction('REGEXP', fn ($pattern, $value) => (int) preg_match('/'.$pattern.'/', (string) $value), 2);
-    }
+    withSqliteRegexp();
 
     $category = Category::create(['name' => 'Kuliner', 'slug' => 'kuliner']);
 
@@ -85,7 +81,6 @@ function smokeUris(array $w): array
     return [
         'home' => '/',
         'about' => '/about',
-        'home' => '/',
         'business list' => '/business',
         'business list intrapreneur' => '/business?view=intrapreneur',
         'login' => '/login',
@@ -128,9 +123,8 @@ function smokeUris(array $w): array
 function smokeExpected(): array
 {
     return [
-        'home' => [302, 302, 302],
-        'about' => [200, 200, 200],
         'home' => [200, 200, 200],
+        'about' => [200, 200, 200],
         'business list' => [200, 200, 200],
         'business list intrapreneur' => [200, 200, 200],
         'login' => [200, 302, 302],

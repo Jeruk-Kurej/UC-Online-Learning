@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Collabs\AnswerCollabRequest;
+use App\Actions\Collabs\SendCollabRequest;
 use App\Models\Collab;
-use App\Models\Message;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 
 class CollabController extends Controller
 {
-    public function store(User $user)
+    public function store(User $user, SendCollabRequest $send): RedirectResponse
     {
         $sender = Auth::user();
 
@@ -18,70 +19,35 @@ class CollabController extends Controller
             return back()->with('error', 'You cannot collab with yourself.');
         }
 
-        abort_unless($sender->canCollabWith($user), 403);
+        $this->authorize('create', [Collab::class, $user]);
 
-        $existing = Collab::between($sender->id, $user->id)->first();
-
-        if ($existing) {
-            if ($existing->status === 'rejected') {
-                // --- A rejected request can be sent again by reusing its row ---
-                $existing->update([
-                    'sender_id' => $sender->id,
-                    'recipient_id' => $user->id,
-                    'status' => 'pending',
-                ]);
-            } else {
-                return back()->with('error', 'A collab request already exists or you are already connected.');
-            }
-        } else {
-            Collab::create([
-                'sender_id' => $sender->id,
-                'recipient_id' => $user->id,
-                'status' => 'pending',
-            ]);
+        if (! $send($sender, $user)) {
+            return back()->with('error', 'A collab request already exists or you are already connected.');
         }
-
-        Message::create([
-            'sender_id' => $sender->id,
-            'recipient_id' => $user->id,
-            'subject' => 'Collab request from '.$sender->name,
-            'body' => $sender->name.' would like to connect with you on UC Online Learning. Open the request to accept or decline it.',
-            'type' => 'collab_invite',
-        ]);
 
         return back()->with('success', 'Collab request sent successfully!');
     }
 
-    public function accept(Collab $collab)
+    public function accept(Collab $collab, AnswerCollabRequest $answer): RedirectResponse
     {
         $user = Auth::user();
 
-        if ($notPending = $this->guardAnswer($collab, $user)) {
+        if ($notPending = $this->guardAnswer($collab)) {
             return $notPending;
         }
 
-        $collab->update(['status' => 'accepted']);
-
-        Message::create([
-            'sender_id' => $user->id,
-            'recipient_id' => $collab->sender_id,
-            'subject' => 'Collab request accepted',
-            'body' => $user->name.' accepted your collab request. You are now connected and can see each other\'s contact details.',
-            'type' => 'collab_accepted',
-        ]);
+        $answer->accept($collab, $user);
 
         return back()->with('success', 'You are now connected with '.$collab->sender->name.'!');
     }
 
-    public function reject(Collab $collab)
+    public function reject(Collab $collab, AnswerCollabRequest $answer): RedirectResponse
     {
-        $user = Auth::user();
-
-        if ($notPending = $this->guardAnswer($collab, $user)) {
+        if ($notPending = $this->guardAnswer($collab)) {
             return $notPending;
         }
 
-        $collab->update(['status' => 'rejected']);
+        $answer->reject($collab);
 
         return back()->with('success', 'Collab request rejected.');
     }
@@ -91,13 +57,11 @@ class CollabController extends Controller
     /**
      * Only the recipient may answer, and only while the request is pending; returns the redirect to send otherwise.
      */
-    private function guardAnswer(Collab $collab, User $user): ?RedirectResponse
+    private function guardAnswer(Collab $collab): ?RedirectResponse
     {
-        if ($collab->recipient_id !== $user->id) {
-            abort(403);
-        }
+        $this->authorize('answer', $collab);
 
-        return $collab->status === 'pending'
+        return $collab->isPending()
             ? null
             : back()->with('error', 'This request is no longer pending.');
     }

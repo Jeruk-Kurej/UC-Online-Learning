@@ -2,22 +2,23 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Users\SetUserVisibility;
 use App\Http\Controllers\Concerns\QueuesImports;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Business;
-use App\Models\Province;
 use App\Models\User;
-use App\Services\ImageOptimizerService;
-use App\Services\UploadStorage;
+use App\Services\UserUploads;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 /**
  * Admin management of student and alumni accounts: list, create, edit, featuring, activation and import.
@@ -26,96 +27,43 @@ class UserController extends Controller
 {
     use QueuesImports;
 
-    /**
-     * Featured user counts (total + by career focus).
-     *
-     * @return array{total: int, intrapreneurs: int, entrepreneurs: int}
-     */
-    private function getFeaturedUserStats(): array
-    {
-        $row = User::query()
-            ->nonAdmins()
-            ->where('is_featured', true)
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN LOWER(current_status) = 'intrapreneur' THEN 1 ELSE 0 END) as intrapreneurs")
-            ->selectRaw("SUM(CASE WHEN LOWER(current_status) = 'entrepreneur' THEN 1 ELSE 0 END) as entrepreneurs")
-            ->first();
+    private const FILTER_KEYS = ['search', 'sort_name', 'sort_year', 'student_status', 'current_status', 'major', 'year_of_enrollment'];
 
-        return [
-            'total' => (int) ($row?->total ?? 0),
-            'intrapreneurs' => (int) ($row?->intrapreneurs ?? 0),
-            'entrepreneurs' => (int) ($row?->entrepreneurs ?? 0),
-        ];
-    }
+    private const STUDENT_STATUSES = ['active', 'inactive', 'cuti', 'alumni'];
 
-    public function index(Request $request)
+    private const SORT_DIRECTIONS = ['asc', 'desc'];
+
+    public function index(Request $request): View|Response
     {
-        $users = $this->filteredUsers($request);
-        $hasActiveFilters = $request->anyFilled(['search', 'sort_name', 'sort_year', 'student_status', 'major', 'year_of_enrollment']);
+        $filters = $this->textInputs($request, self::FILTER_KEYS);
+        $users = $this->filteredUsers($request, $filters);
+        $hasActiveFilters = $request->anyFilled(array_values(array_diff(self::FILTER_KEYS, ['current_status'])));
 
         if ($request->ajax()) {
-            return response()
-                ->view('users.partials.list', compact('users', 'hasActiveFilters'))
-                ->header('Vary', 'X-Requested-With');
+            return $this->listPartial('users.partials.list', compact('users', 'hasActiveFilters'));
         }
 
-        ['total' => $totalUsers, 'entrepreneurs' => $totalEntrepreneurs, 'intrapreneurs' => $totalIntrapreneurs, 'alumni' => $totalAlumni] = $this->userCounts();
-        $featuredStats = $this->getFeaturedUserStats();
-
         return view('users.index', [
-            'filters' => $this->textInputs($request, ['search', 'sort_name', 'sort_year', 'student_status', 'current_status', 'major', 'year_of_enrollment']),
+            'filters' => $filters,
             'users' => $users,
-            'totalUsers' => $totalUsers,
-            'totalEntrepreneurs' => $totalEntrepreneurs,
-            'totalIntrapreneurs' => $totalIntrapreneurs,
-            'totalAlumni' => $totalAlumni,
-            'featuredUserCount' => $featuredStats['total'],
-            'featuredIntrapreneurCount' => $featuredStats['intrapreneurs'],
-            'featuredEntrepreneurCount' => $featuredStats['entrepreneurs'],
-            'availableMajors' => User::query()
-                ->whereNotNull('major')
-                ->where('major', '!=', '')
-                ->distinct()
-                ->orderBy('major')
-                ->pluck('major'),
-            'availableEnrollmentYears' => User::query()
-                ->whereNotNull('year_of_enrollment')
-                ->where('year_of_enrollment', '!=', '')
-                ->distinct()
-                ->orderByEnrollmentYear('DESC')
-                ->pluck('year_of_enrollment'),
             'hasActiveFilters' => $hasActiveFilters,
-        ]);
+        ] + $this->listStats() + $this->filterOptions());
     }
 
     /**
-     * Return live stats counts as JSON (used for live counter refresh during import).
+     * Live stats counts as JSON for the counter refresh during import.
      */
-    public function stats()
+    public function stats(): JsonResponse
     {
-        $featuredStats = $this->getFeaturedUserStats();
-
-        return new JsonResponse($this->userCounts() + [
-            'featured' => $featuredStats['total'],
-            'featured_intrapreneurs' => $featuredStats['intrapreneurs'],
-            'featured_entrepreneurs' => $featuredStats['entrepreneurs'],
-        ]);
+        return new JsonResponse($this->userStats());
     }
 
-    public function create()
+    public function create(): View
     {
-        $availableBusinesses = Business::with('user', 'category')->get();
-        $provinces = Province::orderBy('name')->get(['id', 'name']);
-
-        return view('users.form', [
-            'userToEdit' => null,
-            'availableBusinesses' => $availableBusinesses,
-            'ownedBusinessIds' => [],
-            'provinces' => $provinces,
-        ]);
+        return $this->userForm();
     }
 
-    public function store(StoreUserRequest $request)
+    public function store(StoreUserRequest $request, UserUploads $uploads): RedirectResponse
     {
         $userData = $request->profileData() + [
             'password' => Hash::make($request->validated('password')),
@@ -124,15 +72,7 @@ class UserController extends Controller
             'email_verified_at' => now(),
         ];
 
-        $photo = $request->file('profile_photo_url');
-        if ($photo instanceof UploadedFile) {
-            $userData['profile_photo_url'] = $this->storeProfilePhoto($photo, $userData['name']);
-        }
-
-        $document = $request->file('activities_doc_url');
-        if ($document instanceof UploadedFile) {
-            $userData['activities_doc_url'] = app(UploadStorage::class)->store($document, 'student-activities', 'act_'.Str::slug($userData['name']).'_'.time().'.'.$document->getClientOriginalExtension());
-        }
+        $userData += $uploads->forNewUser($request, $userData['name']);
 
         $newUser = User::create($userData);
         $this->assignBusinesses($request, $newUser);
@@ -142,23 +82,12 @@ class UserController extends Controller
             ->with('success', "Success! The profile for '{$newUser->name}' has been created.");
     }
 
-    public function edit(User $user)
+    public function edit(User $user): View
     {
-        $availableBusinesses = Business::with('user', 'category')
-            ->where('user_id', '!=', $user->id)
-            ->get();
-
-        $provinces = Province::orderBy('name')->get(['id', 'name']);
-
-        return view('users.form', [
-            'userToEdit' => $user,
-            'availableBusinesses' => $availableBusinesses,
-            'ownedBusinessIds' => $user->businesses()->pluck('id')->toArray(),
-            'provinces' => $provinces,
-        ]);
+        return $this->userForm($user);
     }
 
-    public function update(UpdateUserRequest $request, User $user)
+    public function update(UpdateUserRequest $request, User $user, UserUploads $uploads): RedirectResponse
     {
         $userData = $request->profileData();
 
@@ -172,21 +101,7 @@ class UserController extends Controller
             $userData['password'] = Hash::make($request->validated('password'));
         }
 
-        if ($request->boolean('delete_profile_photo_url')) {
-            $user->deleteFileFromStorage($user->profile_photo_url);
-            $userData['profile_photo_url'] = null;
-        }
-
-        if ($request->hasFile('profile_photo_url')) {
-            $user->deleteFileFromStorage($user->profile_photo_url);
-
-            $photo = $request->file('profile_photo_url');
-            if ($photo instanceof UploadedFile) {
-                $userData['profile_photo_url'] = $this->storeProfilePhoto($photo, $userData['name']);
-            }
-        }
-
-        $userData['activities_doc_url'] = $this->syncActivityDocuments($request, $user, $userData['name']);
+        $userData += $uploads->forAdminEdit($request, $user, $userData['name']);
 
         $user->fill($userData);
         $user->save();
@@ -198,14 +113,10 @@ class UserController extends Controller
             ->with('success', "Success! The profile for '{$user->name}' has been updated.");
     }
 
-    public function toggleFeatured(Request $request, User $user)
+    public function toggleFeatured(Request $request, User $user): RedirectResponse|JsonResponse
     {
         if (! $user->is_visible && ! $user->is_featured) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return new JsonResponse(['success' => false, 'message' => 'Cannot feature an inactive user. Please activate the user first.'], 422);
-            }
-
-            return back()->with('error', 'Cannot feature an inactive user. Please activate the user first.');
+            return $this->reply($request, 'Cannot feature an inactive user. Please activate the user first.', false);
         }
 
         $user->is_featured = ! $user->is_featured;
@@ -213,50 +124,22 @@ class UserController extends Controller
 
         $status = $user->is_featured ? 'added to' : 'removed from';
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => true,
-                'is_featured' => $user->is_featured,
-                'message' => "User '{$user->name}' has been {$status} featured list.",
-            ]);
-        }
-
-        return back()->with('success', "User '{$user->name}' has been {$status} featured list.");
+        return $this->reply($request, "User '{$user->name}' has been {$status} featured list.", data: ['is_featured' => $user->is_featured]);
     }
 
-    public function toggleStatus(Request $request, User $user)
+    public function toggleStatus(Request $request, User $user, SetUserVisibility $setUserVisibility): RedirectResponse|JsonResponse
     {
-        $newVisibility = ! $user->is_visible;
-        $updateData = ['is_visible' => $newVisibility];
-
-        if (! $newVisibility) {
-            $updateData['is_featured'] = false;
-        }
-
-        $user->fill($updateData);
-        $user->save();
-
-        // --- Work profiles follow their person; businesses hide through the visible scope (re-activating restores earlier ones) ---
-        $user->companies()->update(['is_visible' => $newVisibility]);
-        if ($newVisibility) {
-            $user->businesses()->update(['is_visible' => true]);
-        }
+        $setUserVisibility($user, ! $user->is_visible);
 
         $status = $user->is_visible ? 'activated' : 'deactivated';
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => true,
-                'is_visible' => $user->is_visible,
-                'is_featured' => $user->is_featured,
-                'message' => "User '{$user->name}' has been {$status} successfully.",
-            ]);
-        }
-
-        return back()->with('success', "User '{$user->name}' has been {$status} successfully.");
+        return $this->reply($request, "User '{$user->name}' has been {$status} successfully.", data: [
+            'is_visible' => $user->is_visible,
+            'is_featured' => $user->is_featured,
+        ]);
     }
 
-    public function import(Request $request)
+    public function import(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv,txt|max:10240',
@@ -266,121 +149,127 @@ class UserController extends Controller
         set_time_limit(300);
         ini_set('memory_limit', '512M');
 
-        try {
-            $file = $request->file('file');
-
-            if (! $file instanceof UploadedFile) {
-                throw new \RuntimeException('No valid file was uploaded.');
-            }
-
-            [$importId, $format] = $this->queueImport($file);
-
-            session(['active_user_import_id' => $importId]);
-
-            if ($request->wantsJson()) {
-                return $this->importQueuedJson($importId, $format, "Import started ({$format})! Format auto-detected.");
-            }
-
-            return back()
-                ->with('import_success', "Import started ({$format})! Format auto-detected. Please wait.");
-        } catch (\Exception $e) {
-            Log::error('User import exception: '.$e->getMessage());
-            if ($request->wantsJson()) {
-                return $this->importFailedJson($e);
-            }
-
-            return redirect()
+        return $this->startImport($request, 'active_user_import_id', 'User import exception',
+            queuedText: fn (string $format) => "Import started ({$format})! Format auto-detected.",
+            queuedRedirect: fn (string $importId, string $format) => back()
+                ->with('import_success', "Import started ({$format})! Format auto-detected. Please wait."),
+            failedRedirect: fn (\Exception $e) => redirect()
                 ->route('users.index')
-                ->with('error', 'Import failed: '.$e->getMessage());
-        }
+                ->with('error', 'Import failed: '.$e->getMessage()),
+        );
     }
 
-    // --- Form helpers ---
+    // --- List, filters and statistics ---
 
-    // --- User list filters and sorting ---
-
-    private function filteredUsers(Request $request): LengthAwarePaginator
+    /**
+     * @param  array<string, string>  $filters
+     */
+    private function filteredUsers(Request $request, array $filters): LengthAwarePaginator
     {
-        $search = trim($this->textInput($request, 'search'));
-        $sortName = in_array($request->get('sort_name'), ['asc', 'desc'], true) ? $request->get('sort_name') : null;
-        $sortYear = in_array($request->get('sort_year'), ['asc', 'desc'], true) ? $request->get('sort_year') : null;
-        $studentStatus = in_array($request->get('student_status'), ['active', 'inactive', 'cuti', 'alumni'], true) ? $request->get('student_status') : null;
-        $currentStatus = $this->textInput($request, 'current_status');
-        $major = $this->textInput($request, 'major');
-        $yearOfEnrollment = $this->textInput($request, 'year_of_enrollment');
+        $search = trim($filters['search']);
+        $sortName = in_array($request->get('sort_name'), self::SORT_DIRECTIONS, true) ? $request->get('sort_name') : null;
+        $sortYear = in_array($request->get('sort_year'), self::SORT_DIRECTIONS, true) ? $request->get('sort_year') : null;
+        $studentStatus = in_array($request->get('student_status'), self::STUDENT_STATUSES, true) ? $request->get('student_status') : null;
 
-        $query = User::withCount('businesses')
+        return User::withCount('businesses')
             ->nonAdmins()
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($innerQuery) use ($search) {
-                    $innerQuery->where('name', 'LIKE', "%{$search}%")
+            ->when($search !== '', function (Builder $query) use ($search) {
+                $query->where(function (Builder $inner) use ($search) {
+                    $inner->where('name', 'LIKE', "%{$search}%")
                         ->orWhere('email', 'LIKE', "%{$search}%")
                         ->orWhere('nis', 'LIKE', "%{$search}%");
                 });
             })
-            ->when($studentStatus, fn ($q) => $q->where('student_status', $studentStatus))
-            ->when($currentStatus, fn ($q) => $q->whereRaw('LOWER(current_status) = ?', [strtolower($currentStatus)]))
-            ->when($major, fn ($q) => $q->where('major', $major))
-            ->when($yearOfEnrollment, fn ($q) => $q->where('year_of_enrollment', $yearOfEnrollment))
-            ->when($sortName, fn ($q) => $q->orderBy('name', $sortName))
-            ->when($sortYear, fn ($q) => $q->orderByEnrollmentYear($sortYear));
-
-        return $query->newestFirst()->paginate(10);
+            ->when($studentStatus, fn (Builder $query) => $query->where('student_status', $studentStatus))
+            ->when($filters['current_status'], fn (Builder $query, string $career) => $query->career($career))
+            ->when($filters['major'], fn (Builder $query, string $major) => $query->where('major', $major))
+            ->when($filters['year_of_enrollment'], fn (Builder $query, string $year) => $query->where('year_of_enrollment', $year))
+            ->when($sortName, fn (Builder $query) => $query->orderBy('name', $sortName))
+            ->when($sortYear, fn (Builder $query) => $query->orderByEnrollmentYear($sortYear))
+            ->newestFirst()
+            ->paginate(10);
     }
 
     /**
-     * Counts shown on the list page (everyone except admins).
-     *
-     * @return array{total: int, entrepreneurs: int, intrapreneurs: int, alumni: int}
+     * @return array{availableMajors: Collection, availableEnrollmentYears: Collection}
      */
-    private function userCounts(): array
+    private function filterOptions(): array
     {
         return [
-            'total' => User::nonAdmins()->count(),
-            'entrepreneurs' => User::nonAdmins()->whereRaw('LOWER(current_status) = ?', ['entrepreneur'])->count(),
-            'intrapreneurs' => User::nonAdmins()->whereRaw('LOWER(current_status) = ?', ['intrapreneur'])->count(),
-            'alumni' => User::nonAdmins()->where('student_status', 'alumni')->count(),
+            'availableMajors' => User::filledColumn('major')->distinct()->orderBy('major')->pluck('major'),
+            'availableEnrollmentYears' => User::filledColumn('year_of_enrollment')->distinct()->orderByEnrollmentYear('DESC')->pluck('year_of_enrollment'),
         ];
     }
 
     /**
-     * Compress and store a profile photo (see UploadStorage); returns the value for the database.
+     * @return array<string, int>
      */
-    private function storeProfilePhoto(UploadedFile $file, string $name): string
+    private function listStats(): array
     {
-        app(ImageOptimizerService::class)->optimizeUploadedFile($file);
+        $stats = $this->userStats();
 
-        return app(UploadStorage::class)->store($file, 'profile-photos', Str::slug($name).'_'.time().'.'.$file->getClientOriginalExtension());
+        return [
+            'totalUsers' => $stats['total'],
+            'totalEntrepreneurs' => $stats['entrepreneurs'],
+            'totalIntrapreneurs' => $stats['intrapreneurs'],
+            'totalAlumni' => $stats['alumni'],
+            'featuredUserCount' => $stats['featured'],
+            'featuredIntrapreneurCount' => $stats['featured_intrapreneurs'],
+            'featuredEntrepreneurCount' => $stats['featured_entrepreneurs'],
+        ];
     }
 
     /**
-     * Activity documents after the edit form: flagged ones deleted, new uploads added.
+     * Counts shown on the list page and answered by the stats endpoint (everyone except admins).
+     *
+     * @return array<string, int>
      */
-    private function syncActivityDocuments(Request $request, User $user, string $name): array
+    private function userStats(): array
     {
-        $existingUrls = $user->activities_doc_url ?? [];
+        $featured = $this->featuredUserCounts();
 
-        if ($request->has('delete_activities_files')) {
-            foreach ((array) $request->input('delete_activities_files') as $urlToDelete) {
-                if (($key = array_search($urlToDelete, $existingUrls)) !== false) {
-                    $user->deleteFileFromStorage($urlToDelete);
-                    unset($existingUrls[$key]);
-                }
-            }
-            $existingUrls = array_values($existingUrls);
-        }
+        return [
+            'total' => User::nonAdmins()->count(),
+            'entrepreneurs' => User::nonAdmins()->career(User::CAREER_ENTREPRENEUR)->count(),
+            'intrapreneurs' => User::nonAdmins()->career(User::CAREER_INTRAPRENEUR)->count(),
+            'alumni' => User::nonAdmins()->where('student_status', 'alumni')->count(),
+            'featured' => $featured['total'],
+            'featured_intrapreneurs' => $featured['intrapreneurs'],
+            'featured_entrepreneurs' => $featured['entrepreneurs'],
+        ];
+    }
 
-        $newUrls = [];
-        if ($request->hasFile('activities_docs')) {
-            $files = $request->file('activities_docs');
-            foreach (is_array($files) ? $files : [$files] as $file) {
-                if ($file instanceof UploadedFile) {
-                    $newUrls[] = app(UploadStorage::class)->store($file, 'student-activities', 'act_'.Str::slug($name).'_'.time().'_'.Str::random(5).'.'.$file->getClientOriginalExtension());
-                }
-            }
-        }
+    /**
+     * @return array{total: int, intrapreneurs: int, entrepreneurs: int}
+     */
+    private function featuredUserCounts(): array
+    {
+        $row = User::nonAdmins()
+            ->where('is_featured', true)
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(CASE WHEN LOWER(current_status) = ? THEN 1 ELSE 0 END) as intrapreneurs', [User::CAREER_INTRAPRENEUR])
+            ->selectRaw('SUM(CASE WHEN LOWER(current_status) = ? THEN 1 ELSE 0 END) as entrepreneurs', [User::CAREER_ENTREPRENEUR])
+            ->first();
 
-        return array_merge($existingUrls, $newUrls);
+        return [
+            'total' => (int) ($row?->total ?? 0),
+            'intrapreneurs' => (int) ($row?->intrapreneurs ?? 0),
+            'entrepreneurs' => (int) ($row?->entrepreneurs ?? 0),
+        ];
+    }
+
+    // --- Form data and helpers ---
+
+    private function userForm(?User $user = null): View
+    {
+        $availableBusinesses = Business::with('user')
+            ->when($user, fn (Builder $query) => $query->where('user_id', '!=', $user->id))
+            ->get();
+
+        return view('users.form', [
+            'userToEdit' => $user,
+            'availableBusinesses' => $availableBusinesses,
+        ]);
     }
 
     /**

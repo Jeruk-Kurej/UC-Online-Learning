@@ -8,7 +8,7 @@
             @foreach ($coOwners as $addOwner)
                 <li>
                     <a href="{{ route('users.show', $addOwner) }}" class="flex items-center gap-3 py-3 hover:underline">
-                        <x-ui.thumb :src="$addOwner->profile_photo_mini_url" :name="$addOwner->name" size="h-10 w-10" round class="text-base" />
+                        <x-ui.thumb :src="$addOwner->profile_photo_url" :name="$addOwner->name" size="h-10 w-10" round class="text-base" />
                         <span class="min-w-0">
                             <span class="block truncate text-base font-medium text-brand-900">{{ $addOwner->name }}</span>
                             <span class="block truncate text-sm text-gray-600">{{ $addOwner->pivot->position ?? 'Member' }}</span>

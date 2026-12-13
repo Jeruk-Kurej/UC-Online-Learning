@@ -7,9 +7,16 @@ use App\Models\User;
 
 // --- Values the views read from the models instead of building them in Blade ---
 
-test('initial is the upper-cased first letter of the name', function () {
+test('initial and initials trim spaces and handle multibyte letters across models, thumbs and placeholders', function () {
     expect((new User(['name' => 'agus wijaya']))->initial)->toBe('A')
-        ->and((new Business(['name' => 'eFishery']))->initial)->toBe('E');
+        ->and((new Business(['name' => 'eFishery']))->initial)->toBe('E')
+        ->and((new User(['name' => '  élodie   clair  ']))->initial)->toBe('É')
+        ->and((new User(['name' => '  élodie   clair  ']))->initials)->toBe('ÉC')
+        ->and((new User(['name' => '   ']))->initial)->toBe('')
+        ->and((new User(['name' => '   ']))->initials)->toBe('')
+        ->and(rawurldecode((new User(['name' => '  élodie']))->profile_photo_url))->toContain('>É</text>')
+        ->and(rawurldecode((new User(['name' => '   ']))->profile_photo_url))->toContain('>U</text>')
+        ->and((string) $this->blade('<x-ui.thumb name="  élodie " />'))->toContain('>É<');
 });
 
 test('whatsapp link keeps only the digits of the number', function () {
@@ -39,11 +46,10 @@ test('the public status reads Student or Alumni', function () {
 });
 
 test('business website labels', function () {
-    $business = new Business(['website' => 'kopi.id', 'type' => 'entrepreneur']);
+    $business = new Business(['website' => 'kopi.id']);
 
     expect($business->website_url)->toBe('https://kopi.id')
-        ->and((new Business(['website' => 'https://kopi.id']))->website_label)->toBe('kopi.id')
-        ->and($business->isEntrepreneur())->toBeTrue();
+        ->and((new Business(['website' => 'https://kopi.id']))->website_label)->toBe('kopi.id');
 });
 
 test('review feedback shows only for rejected or revision items with a reason', function () {

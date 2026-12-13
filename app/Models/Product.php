@@ -34,7 +34,7 @@ class Product extends Model
 
     public function getPhotoUrlAttribute($value)
     {
-        return $this->resolveImage($value, 'product');
+        return $this->resolveImage($value);
     }
 
     public function getHasPhotoAttribute(): bool
@@ -66,6 +66,25 @@ class Product extends Model
             'negotiable' => 'Negotiable',
             default => null,
         };
+    }
+
+    // --- Detail dialog payload ---
+
+    public function detailPayload(Business $business): array
+    {
+        return [
+            'name' => $this->name,
+            'description' => $this->description,
+            'price' => $this->price,
+            'price_type' => $this->price_type,
+            'photo_url' => $this->has_photo ? $this->photo_url : null,
+            'photo_caption' => $this->photo_caption,
+            'formatted_price' => $this->formatted_price,
+            'price_text' => $this->price_text,
+            'price_type_label' => $this->price_type_label,
+            'whatsapp_link' => $business->whatsappLinkFor($this),
+            'type' => $this->type,
+        ];
     }
 
     // --- Relationships ---

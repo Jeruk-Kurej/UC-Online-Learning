@@ -2,9 +2,6 @@
 
 use App\Models\Page;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-
-uses(RefreshDatabase::class);
 
 test('admin can view page edit screen', function () {
     $admin = User::factory()->admin()->create();

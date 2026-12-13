@@ -5,15 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CompanyRequest;
 use App\Models\Category;
 use App\Models\Company;
-use App\Models\Province;
-use App\Models\Regency;
-use App\Models\User;
-use App\Services\ImageOptimizerService;
-use App\Services\UploadStorage;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -21,58 +14,39 @@ use Illuminate\View\View;
  */
 class CompanyController extends Controller
 {
-    use Concerns\ResolvesRegionNames;
+    use Concerns\HandlesVentures;
 
     public function show(Company $company): View
     {
         $company->load(['user', 'category']);
 
-        $canManage = auth()->check() && $company->canBeManagedBy(auth()->user());
-
-        abort_unless($company->isPublic() || $canManage, 404);
+        [$canManage, $showReviewNotice] = $this->ventureAccess($company);
 
         return view('work-profiles.show', [
             'company' => $company,
             'student' => $company->user,
             'canManage' => $canManage,
-            'showReviewNotice' => $canManage && ! $company->isPublic(),
+            'showReviewNotice' => $showReviewNotice,
         ]);
     }
 
     public function create(): View
     {
-        $categories = Category::all();
-        $provinces = Province::orderBy('name')->get();
-
-        return view('work-profiles.create', [
-            'company' => null,
-            'categories' => $categories,
-            'provinces' => $provinces,
-            'selectedProvinceId' => null,
-            'availableCities' => collect(),
-            'selectedCityId' => null,
-            'companyScales' => Company::SCALES,
-            'owners' => $this->currentUserIsAdmin() ? User::nonAdmins()->orderBy('name')->get() : collect(),
-            'cancelUrl' => $this->venturesHomeUrl(),
-        ]);
+        return $this->form(null);
     }
 
     public function store(CompanyRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $data = $request->validated();
 
         $isAdmin = $this->currentUserIsAdmin();
 
         // --- A student adds their own work profile and it waits for approval; an admin adds it for the student picked as owner, approved ---
-        $data = $validated;
-        $data['user_id'] = $isAdmin ? $validated['user_id'] : Auth::id();
+        $data['user_id'] = $isAdmin ? $data['user_id'] : Auth::id();
         $data['is_visible'] = true;
-        $data['approval_status'] = $isAdmin ? 'approved' : 'pending';
+        $data['approval_status'] = Company::initialApprovalStatusFor(Auth::user());
 
-        $logo = $request->file('logo_url');
-        if ($logo instanceof UploadedFile) {
-            $data['logo_url'] = $this->storeLogo($logo, $validated['name']);
-        }
+        $data = array_replace($data, $this->logoChanges($request));
 
         $company = Company::create($this->resolveRegionNames($data, titleCase: true));
 
@@ -81,48 +55,19 @@ class CompanyController extends Controller
 
     public function edit(Company $company): View
     {
-        abort_unless($company->canBeManagedBy(Auth::user()), 403);
+        $this->authorize('update', $company);
 
-        $categories = Category::all();
-        $provinces = Province::orderBy('name')->get();
-
-        $selectedProvinceId = $this->selectedProvinceId($company->province);
-        $availableCities = $selectedProvinceId
-            ? Regency::where('province_id', $selectedProvinceId)->orderBy('name')->get()
-            : collect();
-
-        return view('work-profiles.edit', [
-            'company' => $company,
-            'categories' => $categories,
-            'provinces' => $provinces,
-            'selectedProvinceId' => $selectedProvinceId,
-            'availableCities' => $availableCities,
-            'selectedCityId' => $this->selectedCityId($availableCities, $company->city),
-            'companyScales' => Company::SCALES,
-        ]);
+        return $this->form($company);
     }
 
     public function update(Company $company, CompanyRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $data = $request->validated();
 
-        $data = $validated;
+        $data = array_replace($data, $this->logoChanges($request, $company));
 
-        if ($request->boolean('delete_logo')) {
-            $company->deleteFileFromStorage($company->getRawOriginal('logo_url'));
-            $data['logo_url'] = null;
-        }
-
-        if ($request->hasFile('logo_url')) {
-            $company->deleteFileFromStorage($company->getRawOriginal('logo_url'));
-            $logo = $request->file('logo_url');
-            if ($logo instanceof UploadedFile) {
-                $data['logo_url'] = $this->storeLogo($logo, $validated['name']);
-            }
-        }
-
-        if ($validated['name'] !== $company->name) {
-            $data['slug'] = $company->freshSlugFor($validated['name']);
+        if ($data['name'] !== $company->name) {
+            $data['slug'] = $company->freshSlugFor($data['name']);
         }
 
         $resubmission = $company->resubmissionBy($request->user());
@@ -136,7 +81,7 @@ class CompanyController extends Controller
 
     public function destroy(Company $company): RedirectResponse
     {
-        abort_unless($company->canBeManagedBy(Auth::user()), 403);
+        $this->authorize('delete', $company);
 
         $company->delete();
 
@@ -145,10 +90,16 @@ class CompanyController extends Controller
 
     // --- Form helpers ---
 
-    private function storeLogo(UploadedFile $file, string $name): string
+    private function form(?Company $company): View
     {
-        app(ImageOptimizerService::class)->optimizeUploadedFile($file);
-
-        return app(UploadStorage::class)->store($file, 'company-logos', Str::slug($name).'_'.time().'.'.$file->getClientOriginalExtension());
+        return view('work-profiles.form', [
+            'company' => $company,
+            'categories' => Category::all(),
+            'isAdmin' => $this->currentUserIsAdmin(),
+            ...$this->regionFormData($company?->province, $company?->city),
+            'companyScales' => Company::SCALES,
+            'owners' => $company ? collect() : $this->ventureOwners(),
+            'cancelUrl' => $company ? route('intrapreneurs.show', $company) : $this->venturesHomeUrl(),
+        ]);
     }
 }

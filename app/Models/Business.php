@@ -80,7 +80,7 @@ class Business extends Model
     protected static function booted(): void
     {
         static::saving(function (Business $business) {
-            if ($business->approval_status !== 'approved') {
+            if ($business->approval_status !== self::APPROVAL_APPROVED) {
                 $business->is_featured = false;
             }
         });
@@ -183,6 +183,10 @@ class Business extends Model
             return true;
         }
 
+        if ($this->relationLoaded('members')) {
+            return $this->members->contains('id', $user->id);
+        }
+
         return $this->members()->where('users.id', $user->id)->exists();
     }
 
@@ -218,11 +222,6 @@ class Business extends Model
     public function getWebsiteLabelAttribute(): ?string
     {
         return $this->website ? preg_replace('#^https?://#', '', $this->website) : null;
-    }
-
-    public function isEntrepreneur(): bool
-    {
-        return strtolower($this->type ?? '') === 'entrepreneur';
     }
 
     public function whatsappLinkFor(Product $offering): ?string
