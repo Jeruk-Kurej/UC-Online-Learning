@@ -27,12 +27,7 @@
 
                 <x-forms.field name="student_status" label="Student status" required id="student_status_container">
                     <select name="student_status" id="student_status" data-tom-select="Choose a status" required class="block w-full">
-                        <option value="student aktif" {{ old('student_status', $userToEdit ? $userToEdit->student_status : 'student aktif') === 'student aktif' ? 'selected' : '' }}>Student, active</option>
-                        <option value="student non aktif" {{ old('student_status', $userToEdit ? $userToEdit->student_status : 'student aktif') === 'student non aktif' ? 'selected' : '' }}>Student, inactive</option>
-                        <option value="student cuti" {{ old('student_status', $userToEdit ? $userToEdit->student_status : 'student aktif') === 'student cuti' ? 'selected' : '' }}>Student, on leave</option>
-                        <option value="alumni aktif" {{ old('student_status', $userToEdit ? $userToEdit->student_status : 'student aktif') === 'alumni aktif' ? 'selected' : '' }}>Alumni, active</option>
-                        <option value="alumni non aktif" {{ old('student_status', $userToEdit ? $userToEdit->student_status : 'student aktif') === 'alumni non aktif' ? 'selected' : '' }}>Alumni, inactive</option>
-                        <option value="alumni cuti" {{ old('student_status', $userToEdit ? $userToEdit->student_status : 'student aktif') === 'alumni cuti' ? 'selected' : '' }}>Alumni, on leave</option>
+                        <x-admin.student-status-options :selected="old('student_status', $studentStatus)" />
                     </select>
                 </x-forms.field>
 
