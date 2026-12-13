@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Http\Requests\Concerns\ProfileFieldRules;
 use App\Models\User;
+use App\Support\StudentStatus;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -26,7 +27,7 @@ abstract class UserFormRequest extends FormRequest
             'email' => $email,
             'password' => $password,
             'role' => 'required|in:'.User::ROLE_USER.','.User::ROLE_ADMIN,
-            'student_status' => 'required_if:role,'.User::ROLE_USER.'|nullable|string',
+            'student_status' => 'required_if:role,'.User::ROLE_USER.'|nullable|string|in:'.implode(',', array_keys(StudentStatus::LABELS)),
         ];
     }
 
@@ -75,7 +76,7 @@ abstract class UserFormRequest extends FormRequest
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
-            'student_status' => $validated['role'] === User::ROLE_ADMIN ? 'student aktif' : ($validated['student_status'] ?? 'student aktif'),
+            'student_status' => $validated['role'] === User::ROLE_ADMIN ? 'active' : $validated['student_status'],
         ];
 
         foreach (['prefix_title', 'suffix_title', 'personal_email', 'phone_number', 'mobile_number', 'whatsapp', 'linkedin',

@@ -28,7 +28,7 @@ test('admin can update user successfully without 500 server error', function () 
         'name' => 'Naqiya Salsabila Yasmien Updated',
         'email' => $targetUser->email,
         'role' => 'user',
-        'student_status' => 'student aktif',
+        'student_status' => 'active',
         'prefix_title' => 'S.Tr.Kom',
         'suffix_title' => 'M.Kom',
         'personal_email' => 'naqiya@example.com',

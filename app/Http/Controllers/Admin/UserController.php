@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\UserUploads;
+use App\Support\StudentStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,8 +29,6 @@ class UserController extends Controller
     use QueuesImports;
 
     private const FILTER_KEYS = ['search', 'sort_name', 'sort_year', 'student_status', 'current_status', 'major', 'year_of_enrollment'];
-
-    private const STUDENT_STATUSES = ['active', 'inactive', 'cuti', 'alumni'];
 
     private const SORT_DIRECTIONS = ['asc', 'desc'];
 
@@ -169,7 +168,7 @@ class UserController extends Controller
         $search = trim($filters['search']);
         $sortName = in_array($request->get('sort_name'), self::SORT_DIRECTIONS, true) ? $request->get('sort_name') : null;
         $sortYear = in_array($request->get('sort_year'), self::SORT_DIRECTIONS, true) ? $request->get('sort_year') : null;
-        $studentStatus = in_array($request->get('student_status'), self::STUDENT_STATUSES, true) ? $request->get('student_status') : null;
+        $studentStatus = in_array($request->get('student_status'), array_keys(StudentStatus::LABELS), true) ? $request->get('student_status') : null;
 
         return User::withCount('businesses')
             ->nonAdmins()
@@ -180,7 +179,7 @@ class UserController extends Controller
                         ->orWhere('nis', 'LIKE', "%{$search}%");
                 });
             })
-            ->when($studentStatus, fn (Builder $query) => $query->where('student_status', $studentStatus))
+            ->when($studentStatus, fn (Builder $query) => $query->whereIn('student_status', StudentStatus::storedValues($studentStatus)))
             ->when($filters['current_status'], fn (Builder $query, string $career) => $query->career($career))
             ->when($filters['major'], fn (Builder $query, string $major) => $query->where('major', $major))
             ->when($filters['year_of_enrollment'], fn (Builder $query, string $year) => $query->where('year_of_enrollment', $year))
@@ -232,7 +231,7 @@ class UserController extends Controller
             'total' => User::nonAdmins()->count(),
             'entrepreneurs' => User::nonAdmins()->career(User::CAREER_ENTREPRENEUR)->count(),
             'intrapreneurs' => User::nonAdmins()->career(User::CAREER_INTRAPRENEUR)->count(),
-            'alumni' => User::nonAdmins()->where('student_status', 'alumni')->count(),
+            'alumni' => User::nonAdmins()->whereIn('student_status', StudentStatus::storedValues('alumni'))->count(),
             'featured' => $featured['total'],
             'featured_intrapreneurs' => $featured['intrapreneurs'],
             'featured_entrepreneurs' => $featured['entrepreneurs'],
@@ -268,6 +267,7 @@ class UserController extends Controller
 
         return view('users.form', [
             'userToEdit' => $user,
+            'studentStatus' => StudentStatus::canonical($user?->student_status) ?? 'active',
             'availableBusinesses' => $availableBusinesses,
         ]);
     }

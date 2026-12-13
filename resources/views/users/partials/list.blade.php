@@ -23,7 +23,7 @@
                         </x-people.person-row>
                     </td>
                     <td data-label="Email"><span class="break-all">{{ $user->email }}</span></td>
-                    <td data-label="Student status"><span class="badge {{ $user->student_status === 'alumni' ? 'badge-info' : 'badge-neutral' }}">{{ ucfirst((string) $user->student_status) }}</span></td>
+                    <td data-label="Student status"><span class="badge {{ $user->display_status === 'Alumni' ? 'badge-info' : 'badge-neutral' }}">{{ \App\Support\StudentStatus::label($user->student_status) }}</span></td>
                     <td data-label="Profile"><x-admin.visibility-badge :visible="$user->is_visible" data-visibility-badge /></td>
                     <td data-label="Home page"><x-admin.featured-toggle :action="route('users.toggle-featured', $user)" :visible="$user->is_visible" :featured="$user->is_featured" data-row-toggle="featured" /></td>
                     <td data-label="Businesses">{{ $user->businesses_count }}</td>

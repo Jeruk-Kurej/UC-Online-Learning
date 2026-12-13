@@ -61,10 +61,7 @@
 
                 <x-ui.filter-select id="student_status" name="student_status" aria-label="Student status" @change="updateList()">
                     <option value="">All student statuses</option>
-                    <option value="active" @selected($filters['student_status'] === 'active')>Active</option>
-                    <option value="inactive" @selected($filters['student_status'] === 'inactive')>Inactive</option>
-                    <option value="cuti" @selected($filters['student_status'] === 'cuti')>On leave</option>
-                    <option value="alumni" @selected($filters['student_status'] === 'alumni')>Alumni</option>
+                    <x-admin.student-status-options :selected="$filters['student_status']" />
                 </x-ui.filter-select>
 
                 <x-ui.filter-select id="current_status" name="current_status" aria-label="Entrepreneur or intrapreneur" @change="updateList()">
