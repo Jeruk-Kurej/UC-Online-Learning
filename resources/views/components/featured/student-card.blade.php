@@ -3,7 +3,7 @@
     <span class="relative block aspect-square w-full shrink-0 overflow-hidden bg-gradient-to-br from-brand-400 to-brand-700">
         <span class="absolute inset-0 flex items-center justify-center text-7xl font-bold text-white/90" aria-hidden="true">{{ $student->initial }}</span>
         @if ($student->has_profile_photo)
-            <img src="{{ $student->profile_photo_url }}" alt="" data-thumb loading="lazy" class="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" referrerpolicy="no-referrer">
+            <img src="{{ \App\Support\SizedImage::url($student->profile_photo_url, 800) }}" alt="" data-thumb loading="lazy" class="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" referrerpolicy="no-referrer">
         @endif
     </span>
 
