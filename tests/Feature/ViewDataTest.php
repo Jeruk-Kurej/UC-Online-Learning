@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\Message;
+use App\Models\Product;
 use App\Models\Province;
 use App\Models\User;
 
@@ -83,7 +84,7 @@ test('WhatsApp links use the first number and preserve the displayed value', fun
 
     expect($user->whatsapp_link)->toBe($link)
         ->and($business->whatsapp_link)->toBe($link)
-        ->and($business->whatsappLinkFor(new App\Models\Product))->toStartWith($link.'?text=')
+        ->and($business->whatsappLinkFor(new Product))->toStartWith($link.'?text=')
         ->and($user->whatsapp)->toBe($number)
         ->and($business->whatsapp)->toBe($number);
 })->with([
@@ -103,7 +104,7 @@ test('WhatsApp without digits has no link or contact button', function () {
     $business = new Business(['whatsapp' => 'none']);
 
     expect($person->whatsapp_link)->toBeNull()
-        ->and($business->whatsappLinkFor(new App\Models\Product))->toBeNull();
+        ->and($business->whatsappLinkFor(new Product))->toBeNull();
 
     $this->blade('<x-people.contact-links :person="$person" email="" />', compact('person'))->assertDontSee('WhatsApp');
 });
