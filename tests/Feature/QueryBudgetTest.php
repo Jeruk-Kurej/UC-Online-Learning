@@ -93,3 +93,34 @@ test('a profile runs as many queries with three businesses as with one', functio
 
     expect(queriesOf(route('users.show', $owner)))->toBe($one);
 });
+
+test('the admin number cards come from one query on Manage Users and on each Manage Businesses tab', function () {
+    withSqliteRegexp();
+    $admin = User::factory()->admin()->create();
+    User::factory()->count(3)->create(['current_status' => 'Entrepreneur', 'student_status' => 'alumni', 'is_featured' => true]);
+    budgetVenture('Counted', 'Jawa Timur', 'Kota Surabaya');
+
+    $statQueries = function (string $path) use ($admin): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->actingAs($admin)->get($path)->assertOk();
+
+        return collect(DB::getQueryLog())->filter(fn ($q) => preg_match('/count\(\*\)|sum\(case/i', $q['query']) && ! str_contains($q['query'], 'limit'))->count();
+    };
+
+    expect($statQueries('/admin/users'))->toBe(1)
+        ->and($statQueries('/admin/business'))->toBe(1)
+        ->and($statQueries('/admin/business?type=intrapreneur'))->toBe(1);
+});
+
+test('the admin number cards are zero, not empty, when there is nothing to count', function () {
+    withSqliteRegexp();
+    $admin = User::factory()->admin()->create();
+    $response = $this->actingAs($admin)->get('/admin/users')->assertOk();
+
+    expect(collect(['totalUsers', 'totalEntrepreneurs', 'totalIntrapreneurs', 'totalAlumni', 'featuredUserCount', 'featuredIntrapreneurCount', 'featuredEntrepreneurCount'])->map(fn ($key) => $response->viewData($key))->all())->each->toBe(0);
+
+    $tab = $this->actingAs($admin)->get('/admin/business?type=intrapreneur')->assertOk();
+
+    expect(collect(['totalBusinesses', 'approvedBusinesses', 'pendingBusinesses', 'rejectedBusinesses', 'featuredBusinessesCount'])->map(fn ($key) => $tab->viewData($key))->all())->each->toBe(0);
+});
