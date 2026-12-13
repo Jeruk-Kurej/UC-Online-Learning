@@ -798,17 +798,18 @@ test('a UCO row without email and NIS, or without a name, is skipped with its re
         ->and(Cache::get('import_uco-skip_success'))->toBeNull();
 });
 
-test('a UCO row for an existing email updates the person and keeps the password', function () {
-    $user = User::factory()->create(['email' => 'n3@student.ciputra.ac.id', 'name' => 'Old Name', 'major' => 'Old Major', 'is_visible' => false]);
+test('a UCO row for an existing email fills only empty columns and keeps existing values, visibility and password', function () {
+    $user = User::factory()->create(['email' => 'n3@student.ciputra.ac.id', 'name' => 'Old Name', 'major' => 'Old Major', 'nis' => null, 'is_visible' => false]);
     $password = $user->getRawOriginal('password');
 
     (new UCOStudentImport)->array([impUcoRow([0 => 'N3', 3 => 'New Name'])]);
 
     expect(User::count())->toBe(1)
         ->and($user->fresh()->getRawOriginal('password'))->toBe($password)
-        ->and($user->fresh()->getRawOriginal('name'))->toBe('New Name')
+        ->and($user->fresh()->getRawOriginal('name'))->toBe('Old Name')
         ->and($user->fresh()->major)->toBe('Old Major')
-        ->and($user->fresh()->is_visible)->toBeTrue();
+        ->and($user->fresh()->nis)->toBe('N3')
+        ->and($user->fresh()->is_visible)->toBeFalse();
 });
 
 // --- UCOStudentImport: ventures ---
@@ -878,14 +879,18 @@ test('a UCO row without the detailed venture name uses the legacy business name 
     $this->assertDatabaseHas('businesses', ['name' => 'Legacy Venture', 'approval_status' => 'approved']);
 });
 
-test('currently a UCO row with a new venture name updates the student\'s existing business and keeps its old name', function () {
+test('a UCO row with a different venture name skips the business, keeps the existing one and reports it on the progress card', function () {
     $user = User::factory()->create(['email' => 'n7@student.ciputra.ac.id']);
     $old = Business::factory()->for($user)->approved()->create(['name' => 'Old Venture', 'type' => 'entrepreneur', 'description' => 'Old text.']);
+    Cache::put('import_uco-diff-venture', ['status' => 'processing', 'errors' => []], 60);
 
-    (new UCOStudentImport)->array([impUcoRow([0 => 'N7', 3 => 'Made Up Student', 34 => 'New Venture', 42 => 'New text.'])]);
+    (new UCOStudentImport('uco-diff-venture'))->array([impUcoRow([0 => 'N7', 3 => 'Made Up Student', 34 => 'New Venture', 42 => 'New text.'])]);
 
-    expect(Business::where('user_id', $user->id)->count())->toBe(1);
-    $this->assertDatabaseHas('businesses', ['id' => $old->id, 'name' => 'Old Venture', 'description' => 'New text.']);
+    expect(Business::where('user_id', $user->id)->count())->toBe(1)
+        ->and(Cache::get('import_uco-diff-venture')['errors'])->toBe([
+            'Skipped business "New Venture" for n7@student.ciputra.ac.id: person already has another business',
+        ]);
+    $this->assertDatabaseHas('businesses', ['id' => $old->id, 'name' => 'Old Venture', 'description' => 'Old text.']);
 });
 
 test('UCO image links that are not on Cloudinary are queued for upload, Cloudinary ones are not', function () {

@@ -203,16 +203,16 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'year_of_enrollment' => $this->cell($row, 10),
             'profile_photo_url' => $rawProfilePhotoUrl,
             'email_verified_at' => now(),
-            'is_visible' => true,
         ], fn ($v) => $v !== null);
 
         $user = User::where('email', $loginEmail)->first();
         if ($user) {
-            $user->update($userData);
+            $this->fillEmptyAttributes($user, $userData);
         } else {
             $user = User::create(array_merge($userData, [
                 'email' => $loginEmail,
                 'password' => StartingPassword::hash(),
+                'is_visible' => true,
             ]));
         }
 
@@ -234,8 +234,13 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'job_description' => $this->cell($row, 25),
             'year_started_working' => $this->cell($row, 24),
             'logo_url' => $rawLogoUrl,
+        ], fn ($v) => $v !== null), [
             'is_visible' => true,
-        ], fn ($v) => $v !== null));
+        ]);
+
+        if (! $company) {
+            return;
+        }
 
         $this->queueImageUpload($company, 'logo_url', $rawLogoUrl, 'companies', $companyName);
     }
@@ -260,16 +265,19 @@ class UCOStudentImport implements ShouldQueue, ToArray, WithChunkReading, WithEv
             'product_legality' => $this->cell($row, 36),
             'academic_heritage' => $studentYear ? 'Join UC Online '.$studentYear : null,
             'logo_url' => $rawLogoUrl,
+        ], fn ($v) => $v !== null), [
             'type' => 'entrepreneur',
             'approval_status' => Business::APPROVAL_APPROVED,
             'is_visible' => true,
-        ], fn ($v) => $v !== null));
+        ]);
+
+        if (! $business) {
+            return;
+        }
 
         $this->queueImageUpload($business, 'logo_url', $rawLogoUrl, 'businesses', $businessName);
 
-        $business->members()->syncWithoutDetaching([
-            $user->id => ['position' => $this->cell($row, 38)],
-        ]);
+        $this->attachMemberPosition($business, $user, $this->cell($row, 38));
     }
 
     // --- Helpers ---
