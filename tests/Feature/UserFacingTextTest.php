@@ -50,28 +50,28 @@ test('a business page says Business, people read Student or Alumni, company size
     $this->get('/business/'.$company->slug)->assertSee('Private company, national')->assertDontSee('Perusahaan swasta nasional')->assertSee('Alumni');
 });
 
-test('accepted connections see each other\'s contact details; others are told how to get them', function () {
+test('a collaboration does not open private contact details; visitors are told they are private', function () {
     $private = User::factory()->create(['whatsapp' => '0812555', 'show_contact_details' => false]);
     $friend = User::factory()->create();
     $stranger = User::factory()->create();
     Collab::create(['sender_id' => $friend->id, 'recipient_id' => $private->id, 'status' => 'accepted']);
 
+    $this->actingAs($friend)->get('/'.$private->slug)->assertDontSee('0812555')->assertSee('keeps their contact details private');
+    $this->actingAs($stranger)->get('/'.$private->slug)->assertDontSee('0812555');
+    $private->update(['show_contact_details' => true]);
     $this->actingAs($friend)->get('/'.$private->slug)->assertSee('0812555');
-    $this->actingAs($stranger)->get('/'.$private->slug)->assertDontSee('0812555')->assertSee('Once they accept a collab request from you, you can see them.');
-    auth()->logout();
-    $this->get('/'.$private->slug)->assertDontSee('0812555')->assertDontSee('Once they accept a collab request');
 });
 
-test('a collab request says what accepting shares and no longer shows the sender\'s email', function () {
+test('a collab request no longer shows the sender\'s email and does not promise contact details', function () {
     $sender = User::factory()->create(['name' => 'Sender Person', 'email' => 'sender@example.test']);
     $recipient = User::factory()->create();
 
-    $this->actingAs($sender)->post(route('collabs.store', $recipient));
+    $this->actingAs($sender)->post(route('collabs.store', $recipient), collabPayload($sender));
     $message = Message::where('recipient_id', $recipient->id)->firstOrFail();
 
     expect($message->subject)->toBe('Collab request from '.$sender->name);
     $this->actingAs($recipient)->get(route('inbox.show', $message))
-        ->assertSeeText('If you accept, you and '.$sender->name.' can see each other\'s WhatsApp, email and LinkedIn.', false)
+        ->assertDontSeeText('can see each other\'s WhatsApp', false)
         ->assertDontSee('sender@example.test');
 });
 
@@ -95,7 +95,7 @@ test('a person with private contacts is told so on their own page instead of see
 
 test('a connection card shows the partner\'s contacts and links only a public business', function () {
     $me = User::factory()->create();
-    $partner = User::factory()->create(['whatsapp' => '0812333', 'show_contact_details' => false, 'personal_email' => 'partner@example.test']);
+    $partner = User::factory()->create(['whatsapp' => '0812333', 'show_contact_details' => true, 'personal_email' => 'partner@example.test']);
     Collab::create(['sender_id' => $partner->id, 'recipient_id' => $me->id, 'status' => 'accepted']);
     textBusiness($partner, 'pending', ['name' => 'Waiting Venture']);
 
@@ -112,7 +112,7 @@ test('profiles link the account email while accepted connections link the person
     $partner = User::factory()->create([
         'email' => 'account@example.test',
         'personal_email' => 'personal@example.test',
-        'show_contact_details' => false,
+        'show_contact_details' => true,
     ]);
     Collab::create(['sender_id' => $me->id, 'recipient_id' => $partner->id, 'status' => 'accepted']);
 

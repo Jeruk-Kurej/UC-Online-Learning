@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Business;
 use App\Models\Category;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -46,4 +48,15 @@ function withRegionTables(): void
 function jasaCategory(): Category
 {
     return Category::firstOrCreate(['slug' => 'jasa'], ['name' => 'Jasa']);
+}
+
+/**
+ * The form fields a collab request needs: one of the sender's own businesses.
+ */
+function collabPayload(User $sender, array $extra = []): array
+{
+    $business = $sender->businesses()->first()
+        ?? Business::factory()->for($sender)->approved()->create();
+
+    return ['business_id' => $business->id] + $extra;
 }

@@ -31,7 +31,7 @@ test('students can still send a collab request to each other', function () {
     $sender = User::factory()->create();
     $recipient = User::factory()->create();
 
-    $this->actingAs($sender)->post(route('collabs.store', $recipient))->assertSessionHas('success');
+    $this->actingAs($sender)->post(route('collabs.store', $recipient), collabPayload($sender))->assertSessionHas('success');
 
     expect(Collab::count())->toBe(1);
 });
@@ -47,6 +47,7 @@ test('the collab buttons are not shown to an admin, nor on the page of an admin'
     $this->actingAs($admin)->get(route('businesses.show', $business))->assertOk()->assertDontSee('Collab with the owner');
 
     $other = User::factory()->create(['is_visible' => true]);
+    Business::factory()->for($other)->create(['approval_status' => 'pending']);
     $this->actingAs($other)->get(route('users.show', $student))->assertOk()->assertSee('Send a collab request');
     $this->actingAs($other)->get(route('users.show', $admin))->assertDontSee('Send a collab request');
 });

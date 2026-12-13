@@ -13,6 +13,11 @@ function colWorld(): array
     $bob = User::factory()->create(['name' => 'Col Bob', 'whatsapp' => '0812222', 'show_contact_details' => false]);
     $carol = User::factory()->create(['name' => 'Col Carol']);
 
+    // --- A request needs one of the sender's businesses; a pending one stays off public pages ---
+    foreach ([$alice, $bob, $carol] as $person) {
+        Business::factory()->for($person)->create(['approval_status' => 'pending']);
+    }
+
     return compact('alice', 'bob', 'carol');
 }
 
@@ -42,7 +47,7 @@ test('current behaviour: the person who declined can send a request back, which 
     $w = colWorld();
     $collab = Collab::create(['sender_id' => $w['alice']->id, 'recipient_id' => $w['bob']->id, 'status' => 'rejected']);
 
-    $this->actingAs($w['bob'])->post(route('collabs.store', $w['alice']))->assertSessionHas('success', 'Collab request sent successfully!');
+    $this->actingAs($w['bob'])->post(route('collabs.store', $w['alice']), collabPayload($w['bob']))->assertSessionHas('success', 'Collab request sent successfully!');
 
     expect(Collab::sole()->only(['id', 'sender_id', 'recipient_id', 'status']))->toBe(['id' => $collab->id, 'sender_id' => $w['bob']->id, 'recipient_id' => $w['alice']->id, 'status' => 'pending'])
         ->and(Message::sole()->only(['sender_id', 'recipient_id', 'subject', 'type']))->toBe([
@@ -153,10 +158,10 @@ test('requests I sent lists only the reader\'s own requests with a label per sta
         ->getContent();
     $sentItem = '<li class="card flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">';
 
-    foreach (['Col Bob' => 'Waiting for an answer', 'Col Carol' => 'Connected', 'Col Dave' => 'Declined'] as $name => $label) {
+    foreach (['Col Bob' => 'Waiting for an answer', 'Col Carol' => 'Collaborating', 'Col Dave' => 'Declined'] as $name => $label) {
         $item = colListItem($html, $sentItem, '>'.$name.'</a>');
         expect($item)->toContain('</i> '.$label.'</span>');
-        foreach (array_diff(['Waiting for an answer', 'Connected', 'Declined'], [$label]) as $other) {
+        foreach (array_diff(['Waiting for an answer', 'Collaborating', 'Declined'], [$label]) as $other) {
             expect($item)->not->toContain('</i> '.$other.'</span>');
         }
     }
@@ -164,6 +169,7 @@ test('requests I sent lists only the reader\'s own requests with a label per sta
 
 test('connections hold accepted requests in either direction and show the other person', function () {
     $w = colWorld();
+    $w['bob']->update(['show_contact_details' => true]);
     $sent = Collab::create(['sender_id' => $w['alice']->id, 'recipient_id' => $w['bob']->id, 'status' => 'accepted']);
     $received = Collab::create(['sender_id' => $w['carol']->id, 'recipient_id' => $w['alice']->id, 'status' => 'accepted']);
     Collab::create(['sender_id' => User::factory()->create()->id, 'recipient_id' => $w['alice']->id, 'status' => 'pending']);
@@ -210,14 +216,15 @@ test('an invite shows accept and decline while pending, the connected line once 
 
     $this->actingAs($w['bob'])->get(route('inbox.show', $message))
         ->assertOk()
-        ->assertSee('Col Alice would like to connect with you.')
+        ->assertSee('Col Alice would like to collaborate with you.')
         ->assertSee('action="'.route('collabs.accept', $collab).'"', false)->assertSee('Accept request')
         ->assertSee('action="'.route('collabs.reject', $collab).'"', false)->assertSee('Decline')
-        ->assertDontSee('You are connected with');
+        ->assertDontSee('You are collaborating with');
 
     $collab->update(['status' => 'accepted']);
+    $w['alice']->update(['show_contact_details' => true]);
     $this->actingAs($w['bob'])->get(route('inbox.show', $message))
-        ->assertSee('You are connected with Col Alice.')
+        ->assertSee('You are collaborating with Col Alice.')
         ->assertSee('Message on WhatsApp')->assertSee('https://wa.me/62812111', false)
         ->assertDontSee('Accept request');
 
@@ -281,10 +288,10 @@ test('the profile page button reads by collab status', function (?string $status
         $page->assertDontSee($text);
     }
 })->with([
-    'no request' => [null, '', 'Send a collab request', ['Collab request sent', '> Connected</span>']],
+    'no request' => [null, '', 'Send a collab request', ['Collab request sent', '> Collaborating</span>']],
     'request sent' => ['pending', 'viewer sent', 'Collab request sent', ['Send a collab request']],
     'current behaviour: request received also reads as sent' => ['pending', 'viewer received', 'Collab request sent', ['Send a collab request']],
-    'connected' => ['accepted', 'viewer sent', 'Connected', ['Send a collab request', 'Collab request sent']],
+    'connected' => ['accepted', 'viewer sent', 'Collaborating', ['Send a collab request', 'Collab request sent']],
     'declined, seen by the sender' => ['rejected', 'viewer sent', 'Send a collab request', ['Collab request sent']],
     'declined, seen by the one who declined' => ['rejected', 'viewer received', 'Send a collab request', ['Collab request sent']],
 ]);
@@ -314,10 +321,10 @@ test('the business page button reads by collab status with the owner', function 
         $page->assertDontSee($text);
     }
 })->with([
-    'no request' => [null, '', 'Collab with the owner', ['Collab request sent', 'Connected with the owner']],
+    'no request' => [null, '', 'Collab with the owner', ['Collab request sent', 'Collaborating with the owner']],
     'request sent' => ['pending', 'viewer sent', 'Collab request sent', ['Collab with the owner']],
     'current behaviour: request received also reads as sent' => ['pending', 'viewer received', 'Collab request sent', ['Collab with the owner']],
-    'connected' => ['accepted', 'viewer received', 'Connected with the owner', ['Collab with the owner', 'Collab request sent']],
+    'connected' => ['accepted', 'viewer received', 'Collaborating with the owner', ['Collab with the owner', 'Collab request sent']],
     'declined' => ['rejected', 'viewer sent', 'Collab with the owner', ['Collab request sent']],
 ]);
 
@@ -361,36 +368,38 @@ test('current behaviour: a co-owner on their own shared business is offered a co
 
 // --- Contact details and the collab ---
 
-test('contact details show to the other person only once a request between them is accepted, whoever sent it', function (string $status, bool $seen) {
+test('contact details follow what each person chose to share, whatever the collab status', function (string $status, bool $shared) {
     $w = colWorld();
+    $w['bob']->update(['show_contact_details' => $shared]);
+    $w['alice']->update(['show_contact_details' => $shared]);
     Collab::create(['sender_id' => $w['bob']->id, 'recipient_id' => $w['alice']->id, 'status' => $status]);
 
     $toAlice = $this->actingAs($w['alice'])->get(route('users.show', $w['bob']))->assertOk();
     $toBob = $this->actingAs($w['bob'])->get(route('users.show', $w['alice']))->assertOk();
 
-    if ($seen) {
+    if ($shared) {
         $toAlice->assertSee('0812222')->assertDontSee('This person keeps their contact details private.');
         $toBob->assertSee('0812111');
     } else {
-        $toAlice->assertDontSee('0812222')->assertSee('This person keeps their contact details private.')->assertSee('Once they accept a collab request from you, you can see them.');
+        $toAlice->assertDontSee('0812222')->assertSee('This person keeps their contact details private.');
         $toBob->assertDontSee('0812111');
     }
 })->with([
-    'pending' => ['pending', false],
-    'declined' => ['rejected', false],
-    'accepted' => ['accepted', true],
+    'pending, shared' => ['pending', true],
+    'accepted, shared' => ['accepted', true],
+    'accepted, private' => ['accepted', false],
+    'declined, private' => ['rejected', false],
 ]);
 
-test('accepting a request is what opens the contact details to the sender', function () {
+test('accepting a request does not open private contact details', function () {
     $w = colWorld();
-    $this->actingAs($w['alice'])->post(route('collabs.store', $w['bob']));
-    $this->actingAs($w['alice'])->get(route('users.show', $w['bob']))->assertDontSee('0812222');
+    $this->actingAs($w['alice'])->post(route('collabs.store', $w['bob']), collabPayload($w['alice']));
 
     $this->actingAs($w['bob'])->post(route('collabs.accept', Collab::sole()));
 
-    $this->actingAs($w['alice'])->get(route('users.show', $w['bob']))->assertSee('0812222')->assertSee('Connected');
+    $this->actingAs($w['alice'])->get(route('users.show', $w['bob']))->assertDontSee('0812222')->assertSee('Collaborating');
     expect(Message::where('recipient_id', $w['alice']->id)->sole()->body)
-        ->toBe('Col Bob accepted your collab request. You are now connected and can see each other\'s contact details.');
+        ->toBe('Col Bob accepted your collab request. You are now collaborating.');
 });
 
 // --- Requests sent again ---
@@ -398,22 +407,24 @@ test('accepting a request is what opens the contact details to the sender', func
 test('an earlier invitation follows a resend in the same direction and only invitations show the request', function () {
     $w = colWorld();
     $send = route('collabs.store', $w['bob']);
-    $this->actingAs($w['alice'])->post($send)->assertSessionHas('success');
+    $this->actingAs($w['alice'])->post($send, collabPayload($w['alice']))->assertSessionHas('success');
 
     $collab = Collab::sole();
     $first = Message::sole();
     expect($first->body)->toBe('Col Alice would like to connect with you on UC Online Learning. Open the request to accept or decline it.');
 
     $this->actingAs($w['bob'])->post(route('collabs.reject', $collab))->assertSessionHas('success');
-    expect(Message::count())->toBe(1);
+    expect(Message::count())->toBe(2)->and(Message::where('type', 'collab_rejected')->count())->toBe(1);
 
-    $this->actingAs($w['alice'])->post($send)->assertSessionHas('success');
+    $this->actingAs($w['alice'])->post($send, collabPayload($w['alice']))->assertSessionHas('error');
+    $collab->update(['rejected_at' => now()->subDays(2)]);
+    $this->actingAs($w['alice'])->post($send, collabPayload($w['alice']))->assertSessionHas('success');
     expect(Collab::sole()->id)->toBe($collab->id)
         ->and(Message::where('type', 'collab_invite')->count())->toBe(2);
 
     $this->actingAs($w['bob'])->get(route('inbox.show', $first))->assertOk()->assertSee('Accept request');
     $this->post(route('collabs.accept', $collab))->assertSessionHas('success');
-    $this->get(route('inbox.show', $first))->assertOk()->assertSee('You are connected with Col Alice.');
+    $this->get(route('inbox.show', $first))->assertOk()->assertSee('You are collaborating with Col Alice.');
 
     $receipt = Message::where('type', 'collab_accepted')->sole();
     expect($receipt->subject)->toBe('Collab request accepted');
@@ -433,7 +444,7 @@ test('both collab forms post to the same person and only the profile uses the sm
         [route('businesses.show', $business), 'btn btn-primary', 'Collab with the owner'],
     ] as [$url, $classes, $label]) {
         $html = $this->get($url)->assertOk()->getContent();
-        $form = '<form action="'.route('collabs.store', $w['bob']).'" method="POST">';
+        $form = '<form action="'.route('collabs.store', $w['bob']).'" method="POST" class="space-y-2">';
         expect(substr_count($html, $form))->toBe(1);
         $contents = str($html)->after($form)->before('</form>')->toString();
         expect($contents)->toContain('name="_token"', '<button type="submit" class="'.$classes.'">', $label);

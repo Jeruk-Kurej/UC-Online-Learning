@@ -277,7 +277,7 @@ test('an offering links to the WhatsApp of the owner only for people who may see
 
     $this->get($page)->assertOk()->assertSee('Kopi')->assertDontSee('62812777');
     $this->actingAs(User::factory()->create())->get($page)->assertOk()->assertDontSee('62812777');
-    $this->actingAs($partner)->get($page)->assertOk()->assertSee('62812777');
+    $this->actingAs($partner)->get($page)->assertOk()->assertDontSee('62812777');
     $this->actingAs(User::factory()->admin()->create())->get($page)->assertOk()->assertSee('62812777');
 
     $owner->update(['show_contact_details' => true]);

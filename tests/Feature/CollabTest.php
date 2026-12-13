@@ -8,7 +8,7 @@ test('authenticated user can send collab request', function () {
     $recipient = User::factory()->create();
 
     $response = $this->actingAs($sender)
-        ->post(route('collabs.store', $recipient));
+        ->post(route('collabs.store', $recipient), collabPayload($sender));
 
     $response->assertRedirect();
     $this->assertDatabaseHas('collabs', [
@@ -62,7 +62,7 @@ test('rejected collab request can be resent', function () {
     ]);
 
     $response = $this->actingAs($sender)
-        ->post(route('collabs.store', $recipient));
+        ->post(route('collabs.store', $recipient), collabPayload($sender));
 
     $response->assertRedirect();
     $collab->refresh();

@@ -402,14 +402,10 @@ class User extends Authenticatable
     }
 
     /**
-     * Contacts show when the person allows it, to the people they accepted a collab with (accepting says so), and always to admins.
+     * Contacts show when the person allows it, and always to admins; a collab does not change that.
      */
     public function contactsVisibleTo(?User $viewer): bool
     {
-        if ($this->show_contact_details || $viewer?->isAdmin()) {
-            return true;
-        }
-
-        return $viewer !== null && $this->collabStatusWith($viewer) === Collab::STATUS_ACCEPTED;
+        return $this->show_contact_details || (bool) $viewer?->isAdmin();
     }
 }

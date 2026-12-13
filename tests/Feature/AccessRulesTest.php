@@ -322,12 +322,12 @@ test('current behaviour: accepting does not check again that the sender is still
     expect($collab->fresh()->status)->toBe('accepted');
 });
 
-test('current behaviour: a declined sender can resend without limit, and each resend adds another inbox message', function () {
+test('a declined sender can resend after the waiting period, and each resend adds another inbox message', function () {
     $w = accWorld();
 
     foreach (range(1, 3) as $round) {
-        $this->actingAs($w['owner'])->post(route('collabs.store', $w['stranger']))->assertSessionHas('success', 'Collab request sent successfully!');
-        Collab::query()->update(['status' => 'rejected']);
+        $this->actingAs($w['owner'])->post(route('collabs.store', $w['stranger']), collabPayload($w['owner']))->assertSessionHas('success', 'Collab request sent successfully!');
+        Collab::query()->update(['status' => 'rejected', 'reject_count' => $round, 'rejected_at' => now()->subDays(8)]);
     }
 
     expect(Collab::count())->toBe(1)

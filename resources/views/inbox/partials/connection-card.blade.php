@@ -8,8 +8,14 @@
         <p class="text-base text-gray-800"><a href="{{ route('businesses.show', $partner->businesses->first()->slug) }}" class="text-link">{{ $partner->businesses->first()->name }}</a></p>
     @endif
 
-    {{-- --- Connected people see each other's contact details (the accept screen says so) --- --}}
-    <div class="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
-        <x-people.contact-links :person="$partner" :email="$partner->contact_email" buttons />
+    {{-- --- Contacts follow what the partner chose to share --- --}}
+    <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        @if ($partner->contactsVisibleTo(auth()->user()))
+            <x-people.contact-links :person="$partner" :email="$partner->contact_email" buttons />
+        @endif
+        <form action="{{ route('collabs.end', $conn) }}" method="POST" class="ml-auto">
+            @csrf
+            <button type="submit" class="btn btn-secondary btn-sm">End collaboration</button>
+        </form>
     </div>
 </article>

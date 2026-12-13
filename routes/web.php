@@ -48,6 +48,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/collabs/{user}', [CollabController::class, 'store'])->name('collabs.store');
     Route::post('/collabs/{collab}/accept', [CollabController::class, 'accept'])->name('collabs.accept');
     Route::post('/collabs/{collab}/reject', [CollabController::class, 'reject'])->name('collabs.reject');
+    Route::post('/collabs/{collab}/cancel', [CollabController::class, 'cancel'])->name('collabs.cancel');
+    Route::post('/collabs/{collab}/end', [CollabController::class, 'end'])->name('collabs.end');
 
     // --- Businesses and offerings ---
     Route::get('/my-business', [BusinessController::class, 'my'])->name('businesses.my');

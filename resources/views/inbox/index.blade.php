@@ -56,8 +56,16 @@
                             <div>
                                 @if ($collab->isPending())
                                     <span class="badge badge-warning text-sm"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Waiting for an answer</span>
+                                    <form action="{{ route('collabs.cancel', $collab) }}" method="POST" class="mt-2">
+                                        @csrf
+                                        <button type="submit" class="btn btn-secondary btn-sm">Cancel request</button>
+                                    </form>
                                 @elseif ($collab->isAccepted())
-                                    <span class="badge badge-success text-sm"><i class="bi bi-check-circle" aria-hidden="true"></i> Connected</span>
+                                    <span class="badge badge-success text-sm"><i class="bi bi-check-circle" aria-hidden="true"></i> Collaborating</span>
+                                @elseif ($collab->isCancelled())
+                                    <span class="badge text-sm">Cancelled</span>
+                                @elseif ($collab->isEnded())
+                                    <span class="badge text-sm">Ended</span>
                                 @else
                                     <span class="badge badge-danger text-sm"><i class="bi bi-x-circle" aria-hidden="true"></i> Declined</span>
                                 @endif
@@ -75,7 +83,7 @@
             @else
                 <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                     @foreach ($connections as $conn)
-                        @include('inbox.partials.connection-card', ['partner' => $conn->partnerFor(auth()->user())])
+                        @include('inbox.partials.connection-card', ['partner' => $conn->partnerFor(auth()->user()), 'conn' => $conn])
                     @endforeach
                 </div>
             @endif
