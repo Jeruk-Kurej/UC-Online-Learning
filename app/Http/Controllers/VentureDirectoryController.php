@@ -115,7 +115,6 @@ class VentureDirectoryController extends Controller
 
         return [
             'viewType' => $viewType,
-            'isPending' => $this->textInput($request, 'status') === Business::APPROVAL_PENDING,
             'provinceCityMap' => $locations
                 ->filter(fn ($row) => $row->province !== null && $row->city !== null)
                 ->groupBy('province')

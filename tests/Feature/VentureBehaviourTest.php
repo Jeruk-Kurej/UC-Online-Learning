@@ -341,7 +341,6 @@ test('the directory hands its script the provinces, the province to city map and
     expect($all->viewData('availableProvinces')->values()->all())->toBe(['Bali', 'Jawa Timur'])
         ->and($all->viewData('directoryState'))->toEqual([
             'viewType' => 'entrepreneur',
-            'isPending' => false,
             'provinceCityMap' => ['Jawa Timur' => ['Malang', 'Surabaya'], 'Bali' => ['Denpasar'], 'BALI' => ['Ubud']],
             'selectedProvince' => '',
             'selectedCity' => '',
@@ -353,7 +352,6 @@ test('the directory hands its script the provinces, the province to city map and
     expect($state['availableCities']->all())->toBe(['Denpasar', 'Ubud'])
         ->and($state['selectedProvince'])->toBe('bali')
         ->and($state['selectedCity'])->toBe('Ubud')
-        ->and($state['isPending'])->toBeTrue()
         ->and(venNames($bali))->toBe(['D']);
 
     $work = $this->get('/business?view=intrapreneur');
@@ -581,17 +579,20 @@ test('a work profile needs a job description of at least ten characters and a se
 
 // --- Achievements ---
 
-test('an added achievement is trimmed and appended as a new bullet line, and json lists every item', function () {
+test('an added achievement is trimmed and appended as a new bullet line, and the page lists every item', function () {
     $w = venWorld();
     $company = Company::factory()->for($w['owner'])->approved()->create(['name' => 'PT Sinar', 'achievement' => '- First award']);
     $empty = Company::factory()->for($w['owner'])->approved()->create(['name' => 'PT Kosong', 'achievement' => null]);
 
-    $this->actingAs($w['owner'])->postJson(route('intrapreneurs.add_achievement', $company), ['achievement' => '  Second award  '])
-        ->assertOk()
-        ->assertExactJson(['success' => true, 'message' => 'Achievement added successfully!', 'achievements' => ['First award', 'Second award']]);
-    $this->actingAs($w['owner'])->post(route('intrapreneurs.add_achievement', $empty), ['achievement' => 'Only award'], ['X-Requested-With' => 'XMLHttpRequest'])
-        ->assertOk()
-        ->assertExactJson(['success' => true, 'message' => 'Achievement added successfully!', 'achievements' => ['Only award']]);
+    $this->actingAs($w['owner'])->post(route('intrapreneurs.add_achievement', $company), ['achievement' => '  Second award  '])
+        ->assertRedirect(route('intrapreneurs.show', $company))
+        ->assertSessionHas('success', 'Achievement added successfully!');
+    $this->actingAs($w['owner'])->post(route('intrapreneurs.add_achievement', $empty), ['achievement' => 'Only award'])
+        ->assertRedirect(route('intrapreneurs.show', $empty))
+        ->assertSessionHas('success', 'Achievement added successfully!');
+
+    expect($company->fresh()->achievements_list)->toBe(['First award', 'Second award'])
+        ->and($empty->fresh()->achievements_list)->toBe(['Only award']);
 
     expect($company->fresh()->getRawOriginal('achievement'))->toBe("- First award\n- Second award")
         ->and($empty->fresh()->getRawOriginal('achievement'))->toBe('- Only award');
@@ -609,7 +610,7 @@ test('an achievement is required and at most 500 characters', function () {
         ->assertSessionHasErrors(['achievement']);
     expect($company->fresh()->getRawOriginal('achievement'))->toBe('- First award');
 
-    $this->actingAs($w['owner'])->postJson($url, ['achievement' => str_repeat('a', 500)])->assertOk()->assertJson(['success' => true]);
+    $this->actingAs($w['owner'])->post($url, ['achievement' => str_repeat('a', 500)])->assertRedirect(route('intrapreneurs.show', $company));
 });
 
 test('deleting the last achievement empties the column; a form delete goes back with the success flash', function () {
@@ -677,8 +678,9 @@ test('current behaviour: an achievement containing " - " is read back as several
     $w = venWorld();
     $company = Company::factory()->for($w['owner'])->approved()->create(['name' => 'PT Sinar', 'achievement' => null]);
 
-    $this->actingAs($w['owner'])->postJson(route('intrapreneurs.add_achievement', $company), ['achievement' => 'Juara 1 - Lomba Nasional'])
-        ->assertExactJson(['success' => true, 'message' => 'Achievement added successfully!', 'achievements' => ['Juara 1', 'Lomba Nasional']]);
+    $this->actingAs($w['owner'])->post(route('intrapreneurs.add_achievement', $company), ['achievement' => 'Juara 1 - Lomba Nasional'])
+        ->assertRedirect(route('intrapreneurs.show', $company));
 
-    expect($company->fresh()->getRawOriginal('achievement'))->toBe('- Juara 1 - Lomba Nasional');
+    expect($company->fresh()->achievements_list)->toBe(['Juara 1', 'Lomba Nasional'])
+        ->and($company->fresh()->getRawOriginal('achievement'))->toBe('- Juara 1 - Lomba Nasional');
 });

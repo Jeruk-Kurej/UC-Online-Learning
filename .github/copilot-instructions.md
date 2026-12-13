@@ -19,7 +19,6 @@ Use this repo as a Laravel 12 + Vite application for UC alumni/student businesse
 
 ## Data and model conventions
 
-- `User` and `Business` both use `HasImage`; image URLs are resolved through `app/Helpers/cloudinary_helpers.php`.
 - `Business` auto-generates a unique slug on create and exposes a `profile_quality_score` accessor.
 - `User` strips HTML from testimony text in its accessor.
 - Keep Cloudinary in mind: runtime image URLs should go through the helper/trait, not hard-coded storage paths.
@@ -56,4 +55,3 @@ Use this repo as a Laravel 12 + Vite application for UC alumni/student businesse
 - `app/Models/User.php`
 - `app/Models/Business.php`
 - `app/Services/AiModerationService.php`
-- `app/Helpers/cloudinary_helpers.php`

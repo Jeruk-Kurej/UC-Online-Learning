@@ -47,14 +47,14 @@ test('the achievement pages answer 200 or 403 by who asks, with the same JSON me
     foreach ($w['actors'] as [$user, $allowed]) {
         $this->actingAs($user)->get(route('intrapreneurs.create_achievement', $w['company']))->assertStatus($allowed ? 200 : 403);
 
-        $add = $this->actingAs($user)->postJson(route('intrapreneurs.add_achievement', $w['company']), ['achievement' => 'Second']);
+        $add = $this->actingAs($user)->post(route('intrapreneurs.add_achievement', $w['company']), ['achievement' => 'Second']);
         $delete = $this->actingAs($user)->deleteJson(route('intrapreneurs.delete_achievement', $w['company']), ['index' => 5]);
 
         if ($allowed) {
-            $add->assertOk();
+            $add->assertRedirect(route('intrapreneurs.show', $w['company']));
             $delete->assertOk();
         } else {
-            $add->assertForbidden()->assertJson(['message' => 'Unauthorized.']);
+            $add->assertForbidden();
             $delete->assertForbidden()->assertJson(['message' => 'Unauthorized.']);
         }
     }

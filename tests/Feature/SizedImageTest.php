@@ -2,8 +2,8 @@
 
 use App\Models\Business;
 use App\Models\Product;
-use Illuminate\Support\Facades\Blade;
 use App\Support\SizedImage;
+use Illuminate\Support\Facades\Blade;
 
 it('adds a width limit to Cloudinary addresses', function (string $url, string $expected) {
     expect(SizedImage::url($url, 240))->toBe($expected);
