@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Business;
 use App\Models\User;
 
 test('admin can view user edit screen', function () {
@@ -57,4 +58,24 @@ test('admin can update user successfully without 500 server error', function () 
         'name' => 'Naqiya Salsabila Yasmien Updated',
         'activities_caption' => 'Updated activities caption',
     ]);
+});
+
+test('admin forms load only the columns their dropdowns show, in the same order', function () {
+    $admin = User::factory()->admin()->create();
+    $zed = User::factory()->create(['name' => 'Zed Owner']);
+    $amy = User::factory()->create(['name' => 'Amy Owner']);
+    $business = Business::factory()->for($zed)->create(['name' => 'Kopi Zed']);
+
+    $userForm = $this->actingAs($admin)->get(route('users.create'))->assertOk();
+    $owned = $userForm->viewData('availableBusinesses')->first();
+
+    expect(array_keys($owned->getAttributes()))->toBe(['id', 'name', 'user_id'])
+        ->and(array_keys($owned->user->getAttributes()))->toBe(['id', 'name']);
+    $userForm->assertSee('Kopi Zed (current owner: Zed Owner)', false);
+
+    $owners = $this->actingAs($admin)->get(route('businesses.create'))->assertOk()->viewData('users');
+
+    expect($owners->pluck('name')->all())->toBe(['Amy Owner', 'Zed Owner'])
+        ->and(array_keys($owners->first()->getAttributes()))->toBe(['id', 'name', 'email'])
+        ->and($owners->first()->is($amy))->toBeTrue();
 });

@@ -261,7 +261,8 @@ class UserController extends Controller
 
     private function userForm(?User $user = null): View
     {
-        $availableBusinesses = Business::with('user')
+        $availableBusinesses = Business::select(['id', 'name', 'user_id'])
+            ->with('user:id,name')
             ->when($user, fn (Builder $query) => $query->where('user_id', '!=', $user->id))
             ->get();
 
