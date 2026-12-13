@@ -8,29 +8,33 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Imports\HeadingRowFormatter;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\Csv;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 
 class ImporterFactory
 {
+    private const CSV_HEADER_BYTES = 65536;
+
     private const REFUSAL_MESSAGE = 'Unrecognized spreadsheet layout. Expected a Form Response sheet with "Email Address" and "Full Name" in row 1, or a UCO Student Profile sheet with "NIS", "Sub Prodi", and "Name" in row 3.';
 
     /**
-     * Inspect the header rows (first three rows only) to choose the importer, or refuse unknown layouts.
+     * The header rows choose the importer. Both importers read every tab of a spreadsheet: the form importer goes by
+     * column names and skips rows of other tabs, the UCO importer by position, so there every filled tab must fit.
      */
     public static function make(string $path, string $importId, string $originalName = ''): object
     {
         $ext = strtolower(pathinfo($originalName ?: $path, PATHINFO_EXTENSION));
-        $rows = self::readFirstThreeRows($path, $ext);
+        $isSpreadsheet = in_array($ext, ['xlsx', 'xls'], true);
+        $sheets = collect(self::headerRowsPerSheet($path, $isSpreadsheet));
 
-        if (self::isFormResponseHeader($rows[0] ?? [])) {
+        if ($sheets->contains(fn (array $rows) => self::isFormResponseHeader($rows[0]))) {
             $type = self::hasSelectedIntrapreneur($path, $ext) ? 'intrapreneur' : self::typeFromName($originalName ?: basename($path));
-            $formExt = in_array($ext, ['xlsx', 'xls'], true) ? 'xlsx' : 'csv';
             Log::info("Import: detected Form Response header ({$type})");
 
-            return new FormResponseImport($importId, "{$type}.{$formExt}");
+            return new FormResponseImport($importId, $type.($isSpreadsheet ? '.xlsx' : '.csv'));
         }
 
-        if (self::isUcoStudentHeader($rows[2] ?? [])) {
+        if ($sheets->isNotEmpty() && $sheets->every(fn (array $rows) => self::isUcoStudentHeader($rows[2]))) {
             Log::info('Import: detected UCO Student Profile header');
 
             return new UCOStudentImport($importId);
@@ -42,54 +46,15 @@ class ImporterFactory
     // --- Header inspection (first three rows only) ---
 
     /**
-     * @return array<int, array<int, mixed>>
+     * Rows 1 to 3 of every tab that has content there; read with the same CSV settings as the import itself, so a
+     * sheet separated by semicolons counts too. A file that cannot be read has none.
+     *
+     * @return list<array<int, array<int, mixed>>>
      */
-    private static function readFirstThreeRows(string $path, string $ext): array
-    {
-        if (! is_file($path) || ! is_readable($path)) {
-            return [];
-        }
-
-        if (in_array($ext, ['xlsx', 'xls'], true)) {
-            return self::readSpreadsheetHeaderRows($path);
-        }
-
-        return self::readCsvHeaderRows($path);
-    }
-
-    /**
-     * @return array<int, array<int, mixed>>
-     */
-    private static function readCsvHeaderRows(string $path): array
-    {
-        $handle = fopen($path, 'r');
-        if (! $handle) {
-            return [];
-        }
-
-        $rows = [];
-        for ($i = 0; $i < 3; $i++) {
-            $row = fgetcsv($handle, 0, ',', '"', '');
-            if ($row === false) {
-                break;
-            }
-            if ($i === 0 && isset($row[0]) && is_string($row[0])) {
-                $row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
-            }
-            $rows[] = $row;
-        }
-        fclose($handle);
-
-        return $rows;
-    }
-
-    /**
-     * @return array<int, array<int, mixed>>
-     */
-    private static function readSpreadsheetHeaderRows(string $path): array
+    private static function headerRowsPerSheet(string $path, bool $isSpreadsheet): array
     {
         try {
-            $reader = IOFactory::createReaderForFile($path);
+            $reader = $isSpreadsheet ? IOFactory::createReaderForFile($path) : self::csvReader();
             $reader->setReadDataOnly(true);
             $reader->setReadFilter(new class implements IReadFilter
             {
@@ -99,30 +64,33 @@ class ImporterFactory
                 }
             });
 
-            $spreadsheet = $reader->load($path);
-            $sheet = $spreadsheet->getActiveSheet();
-            $highestCol = $sheet->getHighestDataColumn();
-
-            $rows = [];
-            for ($rowNum = 1; $rowNum <= 3; $rowNum++) {
-                $slice = $sheet->rangeToArray("A{$rowNum}:{$highestCol}{$rowNum}", null, false, false, false);
-                $rows[] = $slice[0] ?? [];
+            $spreadsheet = $reader instanceof Csv
+                ? $reader->loadSpreadsheetFromString((string) file_get_contents($path, length: self::CSV_HEADER_BYTES))
+                : $reader->load($path);
+            $sheets = [];
+            foreach ($spreadsheet->getAllSheets() as $sheet) {
+                $rows = $sheet->rangeToArray("A1:{$sheet->getHighestDataColumn()}3", null, false, false);
+                if (array_filter(array_merge(...$rows), fn ($cell) => $cell !== null && $cell !== '')) {
+                    $sheets[] = $rows;
+                }
             }
-
             $spreadsheet->disconnectWorksheets();
 
-            return $rows;
+            return $sheets;
         } catch (\Throwable) {
             return [];
         }
     }
 
+    private static function csvReader(): Csv
+    {
+        return (new Csv)
+            ->setDelimiter(config('excel.imports.csv.delimiter'))
+            ->setInputEncoding(config('excel.imports.csv.input_encoding'));
+    }
+
     private static function isFormResponseHeader(array $row): bool
     {
-        if ($row === []) {
-            return false;
-        }
-
         $formatted = HeadingRowFormatter::format(array_map(fn ($cell) => is_scalar($cell) ? (string) $cell : '', $row));
 
         return in_array('email_address', $formatted, true) && in_array('full_name', $formatted, true);

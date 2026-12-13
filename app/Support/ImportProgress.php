@@ -56,17 +56,10 @@ final class ImportProgress
 
     public static function fail(string $importId, string $message = 'The import failed before it could finish.'): void
     {
+        self::addError($importId, $message);
+
         $prefix = self::prefix($importId);
-        $progress = Cache::get($prefix, self::processing());
-        if (! is_array($progress)) {
-            $progress = self::processing();
-        }
-        if (! isset($progress['errors']) || ! is_array($progress['errors'])) {
-            $progress['errors'] = [];
-        }
-        $progress['status'] = 'failed';
-        $progress['errors'][] = $message;
-        Cache::put($prefix, $progress, now()->addMinutes(self::STATUS_MINUTES));
+        Cache::put($prefix, ['status' => 'failed'] + Cache::get($prefix), now()->addMinutes(self::STATUS_MINUTES));
     }
 
     /**

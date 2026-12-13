@@ -188,3 +188,49 @@ test('startImport log line does not leak personal data or SQL with bound values 
         ->not->toContain('insert into')
         ->not->toContain('secret-person@example.test');
 });
+
+// --- Separators and tabs ---
+
+function makeTabbedXlsx(array $tabs): string
+{
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->removeSheetByIndex(0);
+    foreach ($tabs as $title => $rows) {
+        $spreadsheet->createSheet()->setTitle($title)->fromArray($rows);
+    }
+
+    $path = tempnam(sys_get_temp_dir(), 'uco_tabs_');
+    (new Xlsx($spreadsheet))->save($path);
+    $spreadsheet->disconnectWorksheets();
+
+    return $path;
+}
+
+test('a form CSV separated by semicolons is accepted and imported', function () {
+    $content = implode("\n", array_map(fn (array $row) => implode(';', $row), formSampleRows()))."\n";
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->postJson(route('users.import'), ['file' => UploadedFile::fake()->createWithContent('responses.csv', $content)])
+        ->assertOk()
+        ->assertJson(['success' => true, 'format' => 'Form Response']);
+
+    $this->assertDatabaseHas('users', ['email' => 'madeup@example.test', 'name' => 'Made Up Person']);
+});
+
+test('a spreadsheet with several tabs is judged by all of them', function (array $tabs, ?string $expected) {
+    $path = makeTabbedXlsx($tabs);
+
+    try {
+        $importer = ImporterFactory::make($path, 'id-tabs', 'sheet.xlsx');
+    } catch (ValidationException) {
+        $importer = null;
+    } finally {
+        unlink($path);
+    }
+
+    expect($importer ? $importer::class : null)->toBe($expected);
+})->with([
+    'form beside a summary tab' => [['Summary' => [['Total'], [1]], 'Form' => formSampleRows()], FormResponseImport::class],
+    'UCO beside an empty tab' => [['Students' => ucoSampleRows(), 'Empty' => []], UCOStudentImport::class],
+    'UCO beside a campus tab' => [['Students' => ucoSampleRows(), 'Campus' => [['NIS', 'NISN', 'Prodi', 'Sub Prodi', 'Name'], ['1', '2', 'P', 'S', 'Made Up']]], null],
+]);
