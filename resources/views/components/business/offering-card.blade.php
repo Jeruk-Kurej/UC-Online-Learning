@@ -2,7 +2,7 @@
 @props(['business', 'offering', 'canManage'])
 
 <article class="card flex h-full flex-col overflow-hidden !p-0">
-    <button type="button" class="flex flex-1 flex-col text-left" aria-label="Show details of {{ $offering->name }}" @click="openDetailModal(@js($offering->detailPayload($business)))">
+    <button type="button" class="flex flex-1 flex-col text-left" aria-label="Show details of {{ $offering->name }}" @click="openDetailModal(@js($offering->detailPayload($business, auth()->user())))">
         <span class="relative flex aspect-square w-full items-center justify-center overflow-hidden border-b border-line bg-gray-50">
             <i class="bi bi-image text-4xl text-gray-400" aria-hidden="true"></i>
             @if ($offering->has_photo)

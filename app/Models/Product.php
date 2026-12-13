@@ -70,7 +70,7 @@ class Product extends Model
 
     // --- Detail dialog payload ---
 
-    public function detailPayload(Business $business): array
+    public function detailPayload(Business $business, ?User $viewer = null): array
     {
         return [
             'name' => $this->name,
@@ -82,7 +82,7 @@ class Product extends Model
             'formatted_price' => $this->formatted_price,
             'price_text' => $this->price_text,
             'price_type_label' => $this->price_type_label,
-            'whatsapp_link' => $business->whatsappLinkFor($this),
+            'whatsapp_link' => $business->whatsappLinkFor($this, $viewer),
             'type' => $this->type,
         ];
     }

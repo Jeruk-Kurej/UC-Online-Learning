@@ -398,7 +398,7 @@ test('renaming a work profile regenerates its slug; strangers are refused', func
 
 test('business page data: offering mode, instagram handles and whatsapp links', function () {
     ['category' => $category, 'owner' => $owner, 'stranger' => $stranger] = businessWorld();
-    $owner->update(['whatsapp' => '+62 812-0000-1111']);
+    $owner->update(['whatsapp' => '+62 812-0000-1111', 'show_contact_details' => true]);
     $business = approvedBusiness($owner, $category, ['instagram' => '@first, second;@ ; 0', 'offering_type' => null]);
     $product = Product::create(['business_id' => $business->id, 'type' => 'product', 'name' => 'Kopi Susu']);
     $service = Product::create(['business_id' => $business->id, 'type' => 'service', 'name' => 'Catering']);

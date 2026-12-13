@@ -97,6 +97,10 @@ test('WhatsApp links use the first number and preserve the displayed value', fun
     ['+81 2345', '812345'],
     ['+65 1234', '651234'],
     ['021234', '021234'],
+    ['+0812 345', '62812345'],
+    ['+62 0812 345', '62812345'],
+    ['Budi, 0812345', '62812345'],
+    ['- / 0812345', '62812345'],
 ]);
 
 test('WhatsApp without digits has no link or contact button', function () {
