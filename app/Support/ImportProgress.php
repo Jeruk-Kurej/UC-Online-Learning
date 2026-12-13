@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -51,6 +52,33 @@ final class ImportProgress
         $progress = Cache::get($prefix, self::processing());
         $progress['status'] = 'completed';
         Cache::put($prefix, $progress, now()->addMinutes(self::STATUS_MINUTES));
+    }
+
+    public static function fail(string $importId, string $message = 'The import failed before it could finish.'): void
+    {
+        $prefix = self::prefix($importId);
+        $progress = Cache::get($prefix, self::processing());
+        if (! is_array($progress)) {
+            $progress = self::processing();
+        }
+        if (! isset($progress['errors']) || ! is_array($progress['errors'])) {
+            $progress['errors'] = [];
+        }
+        $progress['status'] = 'failed';
+        $progress['errors'][] = $message;
+        Cache::put($prefix, $progress, now()->addMinutes(self::STATUS_MINUTES));
+    }
+
+    /**
+     * Error text safe for logs: strips SQL and bound values from database errors and masks email addresses.
+     */
+    public static function safeErrorMessage(\Throwable $e): string
+    {
+        $message = $e instanceof QueryException
+            ? ($e->errorInfo[2] ?? $e->getPrevious()?->getMessage() ?? class_basename($e))
+            : $e->getMessage();
+
+        return (string) preg_replace('/\S+@\S+/', '<email>', $message);
     }
 
     /**

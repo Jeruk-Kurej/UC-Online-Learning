@@ -77,7 +77,7 @@ class BusinessController extends Controller
             queuedRedirect: fn (string $importId, string $format) => back()
                 ->with('success', "Import queued! Format: {$format}. Processing ~1500 rows in background...")
                 ->with('importId', $importId),
-            failedRedirect: fn (\Exception $e) => back()->withErrors(['error' => $e->getMessage()]),
+            failedRedirect: fn (\Throwable $e) => back()->withErrors(['error' => $e->getMessage()]),
         );
     }
 

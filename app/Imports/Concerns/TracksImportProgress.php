@@ -3,7 +3,6 @@
 namespace App\Imports\Concerns;
 
 use App\Support\ImportProgress;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Events\AfterImport;
@@ -50,8 +49,15 @@ trait TracksImportProgress
                 ImportProgress::complete($this->importId);
                 Log::info($this->completedLogLine());
             },
-            ImportFailed::class => function () {
+            ImportFailed::class => function (ImportFailed $event) {
                 $this->forgetUploadedFile();
+
+                if (! $this->importId) {
+                    return;
+                }
+
+                ImportProgress::fail($this->importId);
+                Log::error($this->skippedLogLine('Import failed: '.ImportProgress::safeErrorMessage($event->getException())));
             },
         ];
     }
@@ -86,11 +92,7 @@ trait TracksImportProgress
      */
     private function safeMessage(\Throwable $e): string
     {
-        if ($e instanceof QueryException) {
-            return $e->errorInfo[2] ?? $e->getPrevious()?->getMessage() ?? class_basename($e);
-        }
-
-        return $e->getMessage();
+        return ImportProgress::safeErrorMessage($e);
     }
 
     private function skip(string $reason): void

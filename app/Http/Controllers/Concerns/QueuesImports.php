@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Factories\ImporterFactory;
 use App\Imports\UCOStudentImport;
+use App\Support\ImportProgress;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
@@ -46,7 +48,7 @@ trait QueuesImports
      *
      * @param  Closure(string $format): string  $queuedText
      * @param  Closure(string $importId, string $format): RedirectResponse  $queuedRedirect
-     * @param  Closure(\Exception $e): RedirectResponse  $failedRedirect
+     * @param  Closure(\Throwable $e): RedirectResponse  $failedRedirect
      */
     private function startImport(Request $request, string $sessionKey, string $logLabel, Closure $queuedText, Closure $queuedRedirect, Closure $failedRedirect): RedirectResponse|JsonResponse
     {
@@ -71,12 +73,15 @@ trait QueuesImports
             }
 
             return $queuedRedirect($importId, $format);
-        } catch (\Exception $e) {
-            Log::error($logLabel.': '.$e->getMessage());
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            $safeMessage = ImportProgress::safeErrorMessage($e);
+            Log::error($logLabel.': '.$safeMessage);
             if ($request->wantsJson()) {
                 return new JsonResponse([
                     'success' => false,
-                    'message' => 'Import failed: '.$e->getMessage(),
+                    'message' => 'Import failed: '.$safeMessage,
                 ], 500);
             }
 

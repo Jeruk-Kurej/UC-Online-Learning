@@ -134,6 +134,7 @@ export default function sharedImportManager() {
         failUpload(message) {
             this.status = 'failed';
             this.errors.push(message);
+            this.showDetailModal = true;
         },
 
         // --- Progress ---
