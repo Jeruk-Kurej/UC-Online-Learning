@@ -51,7 +51,7 @@ class Message extends Model
             'sender_id' => $sender->id,
             'recipient_id' => $recipient->id,
             'subject' => 'Collab request from '.$sender->name,
-            'body' => $sender->name.' would like to connect with you on UC Online Learning. Open the request to accept or decline it.',
+            'body' => $sender->name.' would like to collaborate with you.',
             'type' => self::TYPE_COLLAB_INVITE,
         ]);
     }

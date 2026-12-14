@@ -12,6 +12,8 @@
     <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-4">
         @if ($partner->contactsVisibleTo(auth()->user()))
             <x-people.contact-links :person="$partner" :email="$partner->contact_email" buttons />
+        @else
+            <p class="text-sm text-gray-600"><i class="bi bi-lock" aria-hidden="true"></i> Contact details are private.</p>
         @endif
         <form action="{{ route('collabs.end', $conn) }}" method="POST" data-confirm="End this collaboration?" class="ml-auto">
             @csrf

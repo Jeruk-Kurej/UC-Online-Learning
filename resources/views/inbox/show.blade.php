@@ -41,27 +41,33 @@
                     @if (!$collab)
                         <p class="mt-4 text-base text-gray-700">This request is no longer active.</p>
                     @elseif ($collab->isPending())
-                        <div class="mt-4 flex flex-wrap gap-3">
-                            <form action="{{ route('collabs.accept', $collab) }}" method="POST">
+                        <div x-data="{ declining: false }" class="mt-4">
+                            <div class="flex flex-wrap gap-3">
+                                <form action="{{ route('collabs.accept', $collab) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary">Accept request</button>
+                                </form>
+                                <button type="button" x-show="!declining" @click="declining = true" class="btn btn-secondary">Decline</button>
+                            </div>
+                            <form action="{{ route('collabs.reject', $collab) }}" method="POST" x-show="declining" x-cloak class="mt-4 space-y-3">
                                 @csrf
-                                <button type="submit" class="btn btn-primary">Accept request</button>
+                                <x-forms.field name="reject_reason" label="Reason for declining (optional)">
+                                    <select name="reject_reason" id="reject_reason" class="field-input">
+                                        <option value="">No reason</option>
+                                        @foreach (\App\Models\Collab::REJECT_REASONS as $key => $label)
+                                            <option value="{{ $key }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.field>
+                                <x-forms.field name="reject_note" label="Note (optional)">
+                                    <textarea name="reject_note" id="reject_note" maxlength="300" rows="2" class="field-input"></textarea>
+                                </x-forms.field>
+                                <div class="flex gap-3">
+                                    <button type="submit" class="btn btn-secondary">Confirm decline</button>
+                                    <button type="button" @click="declining = false" class="btn btn-quiet">Back</button>
+                                </div>
                             </form>
                         </div>
-                        <form action="{{ route('collabs.reject', $collab) }}" method="POST" class="mt-4 space-y-2">
-                            @csrf
-                            <x-forms.field name="reject_reason" label="Reason for declining (optional)">
-                                <select name="reject_reason" id="reject_reason" class="field-input">
-                                    <option value="">No reason</option>
-                                    @foreach (\App\Models\Collab::REJECT_REASONS as $key => $label)
-                                        <option value="{{ $key }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </x-forms.field>
-                            <x-forms.field name="reject_note" label="Note (optional)">
-                                <textarea name="reject_note" id="reject_note" maxlength="300" rows="2" class="field-input"></textarea>
-                            </x-forms.field>
-                            <button type="submit" class="btn btn-secondary">Decline</button>
-                        </form>
                     @elseif ($collab->isAccepted())
                         <div class="mt-4 space-y-3">
                             <p class="text-base font-semibold text-green-800"><i class="bi bi-check-circle" aria-hidden="true"></i> You are collaborating with {{ $message->sender->name }}.</p>
