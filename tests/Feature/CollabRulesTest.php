@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Business;
 use App\Models\Collab;
 use App\Models\Message;
 use App\Models\User;
@@ -122,7 +123,7 @@ test('a person without a public business can still ask, and a pending business c
     expect(Collab::sole()->business_id)->toBeNull();
 
     Collab::query()->delete();
-    $pending = App\Models\Business::factory()->for($a)->create(['approval_status' => 'pending']);
+    $pending = Business::factory()->for($a)->create(['approval_status' => 'pending']);
     $this->actingAs($a)->post(route('collabs.store', $b), ['business_id' => $pending->id])->assertSessionHasErrors('business_id');
 });
 
@@ -130,7 +131,7 @@ test('a co-owner puts forward the shared business', function () {
     $owner = User::factory()->create();
     $co = User::factory()->create();
     $b = User::factory()->create();
-    $shared = App\Models\Business::factory()->for($owner)->approved()->create();
+    $shared = Business::factory()->for($owner)->approved()->create();
     $shared->members()->attach($co->id);
 
     $this->actingAs($co)->post(route('collabs.store', $b), [])->assertSessionHasErrors('business_id');
