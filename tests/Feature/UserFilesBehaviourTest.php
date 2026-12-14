@@ -580,7 +580,7 @@ test('the public profile shows activity photos, the caption and certificates by 
         ->assertSee('<a href="https://example.test/scan.pdf" target="_blank" rel="noopener"', false)
         ->assertSee('Open PDF')
         ->assertSee('<img src="https://example.test/badge.png"', false)
-        ->assertSee('src="https://drive.google.com/thumbnail?id='.UFL_DRIVE_ID.'&amp;sz=w1000"', false);
+        ->assertSee('src="https://drive.google.com/thumbnail?id='.UFL_DRIVE_ID.'&amp;sz=w240"', false);
 });
 
 test('the public profile reads a JSON activity list, links Drive certificates as PDFs and shows Cloudinary PDF certificates as jpg images', function () {

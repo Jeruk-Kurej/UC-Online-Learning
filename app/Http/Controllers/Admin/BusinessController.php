@@ -117,15 +117,19 @@ class BusinessController extends Controller
      */
     private function listStats(string $viewType): array
     {
-        $all = fn () => $viewType === 'intrapreneur' ? Company::query() : Business::entrepreneur();
+        $isIntrapreneur = $viewType === 'intrapreneur';
+        $withReason = Business::APPROVAL_STATUSES_WITH_REASON;
+        $inReason = implode(', ', array_fill(0, count($withReason), '?'));
 
-        return [
-            'totalBusinesses' => $all()->count(),
-            'approvedBusinesses' => $all()->where('approval_status', Business::APPROVAL_APPROVED)->count(),
-            'pendingBusinesses' => $all()->where('approval_status', Business::APPROVAL_PENDING)->count(),
-            'rejectedBusinesses' => $all()->whereIn('approval_status', Business::APPROVAL_STATUSES_WITH_REASON)->count(),
-            'featuredBusinessesCount' => $viewType === 'intrapreneur' ? 0 : $all()->where('is_featured', true)->count(),
-        ];
+        $row = ($isIntrapreneur ? Company::query() : Business::entrepreneur())
+            ->selectRaw('COUNT(*) as totalBusinesses')
+            ->selectRaw('SUM(CASE WHEN approval_status = ? THEN 1 ELSE 0 END) as approvedBusinesses', [Business::APPROVAL_APPROVED])
+            ->selectRaw('SUM(CASE WHEN approval_status = ? THEN 1 ELSE 0 END) as pendingBusinesses', [Business::APPROVAL_PENDING])
+            ->selectRaw("SUM(CASE WHEN approval_status IN ({$inReason}) THEN 1 ELSE 0 END) as rejectedBusinesses", $withReason)
+            ->selectRaw($isIntrapreneur ? '0 as featuredBusinessesCount' : 'SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END) as featuredBusinessesCount')
+            ->first();
+
+        return array_map(fn ($count) => (int) $count, $row->only(['totalBusinesses', 'approvedBusinesses', 'pendingBusinesses', 'rejectedBusinesses', 'featuredBusinessesCount']));
     }
 
     // --- Helpers ---

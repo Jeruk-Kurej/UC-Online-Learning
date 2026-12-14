@@ -3,6 +3,7 @@
 namespace App\View\Components\Ui;
 
 use App\Support\Initials;
+use App\Support\SizedImage;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
@@ -15,9 +16,12 @@ class Thumb extends Component
 
     public string $shapeClass;
 
+    public ?string $smallSrc;
+
     public function __construct(public ?string $src = null, string $name = '', public string $size = 'h-12 w-12', bool $round = false)
     {
         $this->initial = Initials::first($name);
+        $this->smallSrc = SizedImage::url($src, 240);
         $this->shapeClass = $round ? 'rounded-full' : 'rounded-md';
     }
 

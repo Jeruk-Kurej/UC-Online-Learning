@@ -7,7 +7,7 @@
             <x-ui.thumb :src="$business->logo_url" :name="$business->name" size="h-24 w-24" class="bg-white text-3xl" />
         </span>
         @if ($kind === 'entrepreneur' && $business->showcase_photo_url)
-            <img src="{{ $business->showcase_photo_url }}" alt="" data-thumb loading="lazy" class="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" referrerpolicy="no-referrer">
+            <img src="{{ \App\Support\SizedImage::url($business->showcase_photo_url, 800) }}" alt="" data-thumb loading="lazy" class="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" referrerpolicy="no-referrer">
         @endif
     </span>
 

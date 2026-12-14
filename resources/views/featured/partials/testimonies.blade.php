@@ -13,7 +13,7 @@
                         <span class="photo-frame h-20 w-20 !rounded-xl text-3xl font-semibold text-brand-800">
                             <span aria-hidden="true">{{ $student->initial }}</span>
                             @if ($student->has_profile_photo)
-                                <img src="{{ $student->profile_photo_url }}" alt="" data-thumb loading="lazy" class="absolute inset-0 h-full w-full object-cover object-top" referrerpolicy="no-referrer">
+                                <img src="{{ \App\Support\SizedImage::url($student->profile_photo_url, 800) }}" alt="" data-thumb loading="lazy" class="absolute inset-0 h-full w-full object-cover object-top" referrerpolicy="no-referrer">
                             @endif
                         </span>
                         <span class="min-w-0">

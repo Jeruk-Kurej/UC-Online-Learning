@@ -225,43 +225,29 @@ class UserController extends Controller
      */
     private function userStats(): array
     {
-        $featured = $this->featuredUserCounts();
+        $alumni = StudentStatus::storedValues('alumni');
+        $inAlumni = implode(', ', array_fill(0, count($alumni), '?'));
+        $featuredWhen = fn (string $extra = '') => "SUM(CASE WHEN is_featured = 1{$extra} THEN 1 ELSE 0 END)";
 
-        return [
-            'total' => User::nonAdmins()->count(),
-            'entrepreneurs' => User::nonAdmins()->career(User::CAREER_ENTREPRENEUR)->count(),
-            'intrapreneurs' => User::nonAdmins()->career(User::CAREER_INTRAPRENEUR)->count(),
-            'alumni' => User::nonAdmins()->whereIn('student_status', StudentStatus::storedValues('alumni'))->count(),
-            'featured' => $featured['total'],
-            'featured_intrapreneurs' => $featured['intrapreneurs'],
-            'featured_entrepreneurs' => $featured['entrepreneurs'],
-        ];
-    }
-
-    /**
-     * @return array{total: int, intrapreneurs: int, entrepreneurs: int}
-     */
-    private function featuredUserCounts(): array
-    {
         $row = User::nonAdmins()
-            ->where('is_featured', true)
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(CASE WHEN LOWER(current_status) = ? THEN 1 ELSE 0 END) as intrapreneurs', [User::CAREER_INTRAPRENEUR])
             ->selectRaw('SUM(CASE WHEN LOWER(current_status) = ? THEN 1 ELSE 0 END) as entrepreneurs', [User::CAREER_ENTREPRENEUR])
+            ->selectRaw('SUM(CASE WHEN LOWER(current_status) = ? THEN 1 ELSE 0 END) as intrapreneurs', [User::CAREER_INTRAPRENEUR])
+            ->selectRaw("SUM(CASE WHEN student_status IN ({$inAlumni}) THEN 1 ELSE 0 END) as alumni", $alumni)
+            ->selectRaw($featuredWhen().' as featured')
+            ->selectRaw($featuredWhen(' AND LOWER(current_status) = ?').' as featured_intrapreneurs', [User::CAREER_INTRAPRENEUR])
+            ->selectRaw($featuredWhen(' AND LOWER(current_status) = ?').' as featured_entrepreneurs', [User::CAREER_ENTREPRENEUR])
             ->first();
 
-        return [
-            'total' => (int) ($row?->total ?? 0),
-            'intrapreneurs' => (int) ($row?->intrapreneurs ?? 0),
-            'entrepreneurs' => (int) ($row?->entrepreneurs ?? 0),
-        ];
+        return array_map(fn ($count) => (int) $count, $row->only(['total', 'entrepreneurs', 'intrapreneurs', 'alumni', 'featured', 'featured_intrapreneurs', 'featured_entrepreneurs']));
     }
 
     // --- Form data and helpers ---
 
     private function userForm(?User $user = null): View
     {
-        $availableBusinesses = Business::with('user')
+        $availableBusinesses = Business::select(['id', 'name', 'user_id'])
+            ->with('user:id,name')
             ->when($user, fn (Builder $query) => $query->where('user_id', '!=', $user->id))
             ->get();
 

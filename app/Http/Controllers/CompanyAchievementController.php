@@ -20,7 +20,7 @@ class CompanyAchievementController extends Controller
         return view('work-profiles.add-achievement', compact('company'));
     }
 
-    public function store(Company $company, Request $request): RedirectResponse|JsonResponse
+    public function store(Company $company, Request $request): RedirectResponse
     {
         $this->authorize('manageAchievements', $company);
 
@@ -39,14 +39,6 @@ class CompanyAchievementController extends Controller
 
         $company->achievement = $updated;
         $company->save();
-
-        if ($request->ajax() || $request->wantsJson()) {
-            return new JsonResponse([
-                'success' => true,
-                'message' => 'Achievement added successfully!',
-                'achievements' => $company->achievements_list,
-            ]);
-        }
 
         return redirect()->route('intrapreneurs.show', $company)->with('success', 'Achievement added successfully!');
     }

@@ -1,7 +1,7 @@
 // --- Public business directory: tabs, filters, province → city dropdown, AJAX list ---
 // Imported by app.js on pages with [data-business-directory]; Alpine starts after this module has run.
-// `state` comes from BusinessController::directoryState(): viewType, isPending, provinceCityMap, selectedProvince,
-// selectedCity, availableCities.
+// `state` comes from VentureDirectoryController::directoryState(): viewType, provinceCityMap, selectedProvince, selectedCity,
+// availableCities.
 
 import ajaxList from '../lib/ajax-list';
 
@@ -14,12 +14,11 @@ function businessDirectory(state) {
             clearState: ['selectedProvince', 'selectedCity'],
         }),
         viewType: state.viewType,
-        isPending: state.isPending,
         availableCities: state.availableCities,
 
-        // --- Tabs: Entrepreneurs is not highlighted while ?status=pending is open ---
+        // --- Tabs ---
         isActiveTab(type) {
-            return this.viewType === type && !(type === 'entrepreneur' && this.isPending);
+            return this.viewType === type;
         },
 
         // --- Dependent dropdown: cities of the chosen province ---
@@ -32,9 +31,8 @@ function businessDirectory(state) {
             return this.provinceCityMap[this.selectedProvince] || [];
         },
 
-        updateType(type, url, pending = false) {
+        updateType(type, url) {
             this.viewType = type;
-            this.isPending = pending;
             this.updateList(url);
         },
     };

@@ -190,11 +190,7 @@ export default function sharedImportManager() {
 
         _refreshPageList() {
             if (document.getElementById('users-list-container')) {
-                window.dispatchEvent(new CustomEvent('ajax-update-list'));
                 window.dispatchEvent(new CustomEvent('ajax-update-stats'));
-            }
-            if (document.getElementById('businesses-list-container')) {
-                window.dispatchEvent(new CustomEvent('ajax-update-list'));
             }
         },
 

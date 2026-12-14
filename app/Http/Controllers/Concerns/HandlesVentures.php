@@ -29,7 +29,7 @@ trait HandlesVentures
 
     protected function ventureOwners(): Collection
     {
-        return $this->currentUserIsAdmin() ? User::nonAdmins()->orderBy('name')->get() : collect();
+        return $this->currentUserIsAdmin() ? User::nonAdmins()->orderBy('name')->get(['id', 'name', 'email']) : collect();
     }
 
     /**

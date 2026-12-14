@@ -19,13 +19,6 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void
-    {
-        foreach (glob(app_path('Helpers').'/*.php') as $filename) {
-            require_once $filename;
-        }
-    }
-
     public function boot(): void
     {
         // --- Policies ---

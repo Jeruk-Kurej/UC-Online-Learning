@@ -14,12 +14,12 @@ test('company owner can add an achievement', function () {
     ]);
 
     $response = $this->actingAs($owner)
-        ->postJson(route('intrapreneurs.add_achievement', $company), [
+        ->post(route('intrapreneurs.add_achievement', $company), [
             'achievement' => 'Won National Innovation Award 2026',
         ]);
 
-    $response->assertOk()
-        ->assertJson(['success' => true]);
+    $response->assertRedirect(route('intrapreneurs.show', $company))
+        ->assertSessionHas('success', 'Achievement added successfully!');
 
     $this->assertDatabaseHas('companies', [
         'id' => $company->id,
