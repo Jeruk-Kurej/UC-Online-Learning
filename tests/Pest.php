@@ -55,7 +55,7 @@ function jasaCategory(): Category
  */
 function collabPayload(User $sender, array $extra = []): array
 {
-    $business = $sender->businesses()->first()
+    $business = $sender->businesses()->visible()->first()
         ?? Business::factory()->for($sender)->approved()->create();
 
     return ['business_id' => $business->id] + $extra;

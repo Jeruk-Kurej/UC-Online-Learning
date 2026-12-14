@@ -56,7 +56,7 @@
                             <div>
                                 @if ($collab->isPending())
                                     <span class="badge badge-warning text-sm"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Waiting for an answer</span>
-                                    <form action="{{ route('collabs.cancel', $collab) }}" method="POST" class="mt-2">
+                                    <form action="{{ route('collabs.cancel', $collab) }}" method="POST" data-confirm="Cancel this request?" class="mt-2">
                                         @csrf
                                         <button type="submit" class="btn btn-secondary btn-sm">Cancel request</button>
                                     </form>

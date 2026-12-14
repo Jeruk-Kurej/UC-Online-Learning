@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Business;
 use App\Models\Collab;
 use App\Models\Message;
 use Illuminate\Http\Request;
@@ -37,7 +38,8 @@ class InboxController extends Controller
 
         return view('inbox.show', [
             'message' => $message,
-            'collab' => $message->invitedCollab(),
+            'collab' => $collab = $message->invitedCollab(),
+            'inviteBusiness' => $collab?->business_id ? Business::visible()->find($collab->business_id) : null,
             'senderBusiness' => $message->sender?->businesses()->visible()->first(),
         ]);
     }

@@ -18,7 +18,7 @@
                     </a>
                 @endif
 
-                <x-people.collab-action :person="$collabPerson" :status="$collabStatus" button-label="Send a collab request" connected-label="Collaborating" small />
+                <x-people.collab-action :person="$collabPerson" :status="$collabStatus" :businesses="$collabBusinesses" button-label="Send a collab request" connected-label="Collaborating" small />
             </div>
         @endif
 

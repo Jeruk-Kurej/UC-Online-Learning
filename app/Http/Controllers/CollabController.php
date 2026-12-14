@@ -4,15 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Actions\Collabs\AnswerCollabRequest;
 use App\Actions\Collabs\SendCollabRequest;
+use App\Http\Requests\RejectCollabRequest;
+use App\Http\Requests\StoreCollabRequest;
 use App\Models\Collab;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 
 class CollabController extends Controller
 {
-    public function store(User $user, SendCollabRequest $send): RedirectResponse
+    public function store(StoreCollabRequest $request, User $user, SendCollabRequest $send): RedirectResponse
     {
         $sender = Auth::user();
 
@@ -22,16 +23,9 @@ class CollabController extends Controller
 
         $this->authorize('create', [Collab::class, $user]);
 
-        $data = request()->validate([
-            'business_id' => ['required', 'integer'],
-            'message' => ['nullable', 'string', 'max:300'],
-        ]);
+        $data = $request->validated();
 
-        if (! $sender->businesses()->whereKey($data['business_id'])->exists()) {
-            return back()->with('error', 'Choose one of your businesses to collaborate with.');
-        }
-
-        if ($refusal = $send($sender, $user, (int) $data['business_id'], $data['message'] ?? null)) {
+        if ($refusal = $send($sender, $user, isset($data['business_id']) ? (int) $data['business_id'] : null, $data['message'] ?? null)) {
             return back()->with('error', $refusal);
         }
 
@@ -51,16 +45,13 @@ class CollabController extends Controller
         return back()->with('success', 'You are now connected with '.$collab->sender->name.'!');
     }
 
-    public function reject(Collab $collab, AnswerCollabRequest $answer): RedirectResponse
+    public function reject(RejectCollabRequest $request, Collab $collab, AnswerCollabRequest $answer): RedirectResponse
     {
         if ($notPending = $this->guardAnswer($collab)) {
             return $notPending;
         }
 
-        $data = request()->validate([
-            'reject_reason' => ['nullable', Rule::in(array_keys(Collab::REJECT_REASONS))],
-            'reject_note' => ['nullable', 'string', 'max:300'],
-        ]);
+        $data = $request->validated();
 
         $answer->reject($collab, Auth::user(), $data['reject_reason'] ?? null, $data['reject_note'] ?? null);
 

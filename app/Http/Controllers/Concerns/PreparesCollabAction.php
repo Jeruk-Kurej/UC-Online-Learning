@@ -15,6 +15,7 @@ trait PreparesCollabAction
 
         return [
             'collabPerson' => $person && $viewer?->canCollabWith($person) ? $person : null,
+            'collabBusinesses' => $viewer && $person && $viewer->canCollabWith($person) ? $viewer->collabBusinesses() : collect(),
             'collabStatus' => $viewer && $ownerId && $viewer->id !== $ownerId ? $viewer->collabStatusWith($person) : null,
         ];
     }

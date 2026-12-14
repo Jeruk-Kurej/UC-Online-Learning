@@ -444,7 +444,7 @@ test('both collab forms post to the same person and only the profile uses the sm
         [route('businesses.show', $business), 'btn btn-primary', 'Collab with the owner'],
     ] as [$url, $classes, $label]) {
         $html = $this->get($url)->assertOk()->getContent();
-        $form = '<form action="'.route('collabs.store', $w['bob']).'" method="POST" class="space-y-2">';
+        $form = '<form action="'.route('collabs.store', $w['bob']).'" method="POST" class="w-full space-y-3">';
         expect(substr_count($html, $form))->toBe(1);
         $contents = str($html)->after($form)->before('</form>')->toString();
         expect($contents)->toContain('name="_token"', '<button type="submit" class="'.$classes.'">', $label);

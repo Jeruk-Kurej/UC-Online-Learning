@@ -31,8 +31,8 @@
                 <section class="rounded-md border border-brand-200 bg-brand-50 p-5">
                     <h2 class="text-lg font-semibold text-brand-900">Collab request</h2>
                     <p class="mt-1 text-base text-gray-800">{{ $message->sender->name }} would like to collaborate with you.</p>
-                    @if ($collab?->business)
-                        <p class="mt-1 text-sm text-gray-700">Business: <a href="{{ route('businesses.show', $collab->business) }}" class="text-link">{{ $collab->business->name }}</a></p>
+                    @if ($inviteBusiness)
+                        <p class="mt-1 text-sm text-gray-700">Business: <a href="{{ route('businesses.show', $inviteBusiness) }}" class="text-link">{{ $inviteBusiness->name }}</a></p>
                     @endif
                     @if ($collab?->message)
                         <p class="mt-2 text-base italic text-gray-800">"{{ $collab->message }}"</p>
@@ -49,15 +49,17 @@
                         </div>
                         <form action="{{ route('collabs.reject', $collab) }}" method="POST" class="mt-4 space-y-2">
                             @csrf
-                            <label class="block text-sm text-gray-700">Reason for declining (optional)
-                                <select name="reject_reason" class="mt-1 block w-full rounded-md border-line text-sm">
+                            <x-forms.field name="reject_reason" label="Reason for declining (optional)">
+                                <select name="reject_reason" id="reject_reason" class="field-input">
                                     <option value="">No reason</option>
                                     @foreach (\App\Models\Collab::REJECT_REASONS as $key => $label)
                                         <option value="{{ $key }}">{{ $label }}</option>
                                     @endforeach
                                 </select>
-                            </label>
-                            <textarea name="reject_note" maxlength="300" rows="2" placeholder="Add a note (optional)" class="block w-full rounded-md border-line text-sm"></textarea>
+                            </x-forms.field>
+                            <x-forms.field name="reject_note" label="Note (optional)">
+                                <textarea name="reject_note" id="reject_note" maxlength="300" rows="2" class="field-input"></textarea>
+                            </x-forms.field>
                             <button type="submit" class="btn btn-secondary">Decline</button>
                         </form>
                     @elseif ($collab->isAccepted())
@@ -72,7 +74,7 @@
                                 @endif
                             </div>
                         </div>
-                        <form action="{{ route('collabs.end', $collab) }}" method="POST" class="mt-3">
+                        <form action="{{ route('collabs.end', $collab) }}" method="POST" data-confirm="End this collaboration?" class="mt-3">
                             @csrf
                             <button type="submit" class="btn btn-secondary btn-sm">End collaboration</button>
                         </form>

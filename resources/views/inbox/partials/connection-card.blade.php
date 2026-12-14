@@ -13,7 +13,7 @@
         @if ($partner->contactsVisibleTo(auth()->user()))
             <x-people.contact-links :person="$partner" :email="$partner->contact_email" buttons />
         @endif
-        <form action="{{ route('collabs.end', $conn) }}" method="POST" class="ml-auto">
+        <form action="{{ route('collabs.end', $conn) }}" method="POST" data-confirm="End this collaboration?" class="ml-auto">
             @csrf
             <button type="submit" class="btn btn-secondary btn-sm">End collaboration</button>
         </form>

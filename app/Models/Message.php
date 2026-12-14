@@ -78,7 +78,7 @@ class Message extends Model
         }
         $retryAt = $collab->retryAt();
         $body .= $retryAt
-            ? "\nYou can ask again ".$retryAt->diffForHumans().'.'
+            ? "\nYou can ask again from ".$retryAt->format('j M Y, H:i').'.'
             : "\nYou can no longer send this person a request.";
 
         self::create([

@@ -17,7 +17,7 @@
                     </a>
                 @endif
 
-                <x-people.collab-action :person="$collabPerson" :status="$collabStatus" button-label="Collab with the owner" connected-label="Collaborating with the owner" />
+                <x-people.collab-action :person="$collabPerson" :status="$collabStatus" :businesses="$collabBusinesses" button-label="Collab with the owner" connected-label="Collaborating with the owner" />
             </div>
         @endauth
     </x-slot:actions>

@@ -11,7 +11,7 @@ class SendCollabRequest
     /**
      * Returns null when sent, or the reason it was refused.
      */
-    public function __invoke(User $sender, User $recipient, int $businessId, ?string $message = null): ?string
+    public function __invoke(User $sender, User $recipient, ?int $businessId, ?string $message = null): ?string
     {
         $existing = Collab::between($sender->id, $recipient->id)->first();
 
@@ -54,6 +54,11 @@ class SendCollabRequest
 
         if ($existing->isAccepted()) {
             return 'You are already collaborating.';
+        }
+
+        // --- Cancelling is not a way round the waiting period: the same person may ask again a day after cancelling ---
+        if ($existing->isCancelled() && $existing->sender_id === $sender->id && $existing->updated_at->addDay()->isFuture()) {
+            return 'You can ask this person again '.$existing->updated_at->addDay()->diffForHumans().'.';
         }
 
         if ($existing->isRejected() && $existing->sender_id === $sender->id && $existing->reject_count > 0) {

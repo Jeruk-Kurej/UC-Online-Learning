@@ -17,7 +17,7 @@ test('a request needs one of the sender\'s own businesses', function () {
     $foreign = collabPayload($b);
 
     $this->actingAs($a)->post(route('collabs.store', $b), [])->assertSessionHasErrors('business_id');
-    $this->actingAs($a)->post(route('collabs.store', $b), $foreign)->assertSessionHas('error');
+    $this->actingAs($a)->post(route('collabs.store', $b), $foreign)->assertSessionHasErrors('business_id');
     expect(Collab::count())->toBe(0);
 });
 
@@ -92,6 +92,7 @@ test('only the sender cancels, and only while pending; cancelling frees a new re
     expect($collab->fresh()->status)->toBe('cancelled');
 
     $this->actingAs($a)->post(route('collabs.cancel', $collab))->assertSessionHas('error');
+    $this->travel(2)->days();
     $this->actingAs($a)->post(route('collabs.store', $b), $payA)->assertSessionHas('success');
 });
 
@@ -111,4 +112,47 @@ test('either side ends a collaboration, the other is told, and asking again star
     $this->actingAs($a)->post(route('collabs.end', $collab))->assertSessionHas('error');
     $this->actingAs($a)->post(route('collabs.store', $b), $payA)->assertSessionHas('success');
     expect($collab->fresh()->reject_count)->toBe(0);
+});
+
+test('a person without a public business can still ask, and a pending business cannot be put forward', function () {
+    $a = User::factory()->create();
+    $b = User::factory()->create();
+
+    $this->actingAs($a)->post(route('collabs.store', $b))->assertSessionHas('success');
+    expect(Collab::sole()->business_id)->toBeNull();
+
+    Collab::query()->delete();
+    $pending = App\Models\Business::factory()->for($a)->create(['approval_status' => 'pending']);
+    $this->actingAs($a)->post(route('collabs.store', $b), ['business_id' => $pending->id])->assertSessionHasErrors('business_id');
+});
+
+test('a co-owner puts forward the shared business', function () {
+    $owner = User::factory()->create();
+    $co = User::factory()->create();
+    $b = User::factory()->create();
+    $shared = App\Models\Business::factory()->for($owner)->approved()->create();
+    $shared->members()->attach($co->id);
+
+    $this->actingAs($co)->post(route('collabs.store', $b), [])->assertSessionHasErrors('business_id');
+    $this->actingAs($co)->post(route('collabs.store', $b), ['business_id' => $shared->id])->assertSessionHas('success');
+});
+
+test('sending and cancelling over and over is held back for a day', function () {
+    [$a, $b, $payA] = rulesPair();
+    $this->actingAs($a)->post(route('collabs.store', $b), $payA)->assertSessionHas('success');
+    $this->actingAs($a)->post(route('collabs.cancel', Collab::sole()));
+
+    $this->actingAs($a)->post(route('collabs.store', $b), $payA)->assertSessionHas('error');
+    expect(Message::where('type', 'collab_invite')->count())->toBe(1);
+
+    $this->travel(2)->days();
+    $this->actingAs($a)->post(route('collabs.store', $b), $payA)->assertSessionHas('success');
+});
+
+test('the decline message names the date the sender may ask again, not a relative time', function () {
+    [$a, $b, $payA] = rulesPair();
+    $this->actingAs($a)->post(route('collabs.store', $b), $payA);
+    $this->actingAs($b)->post(route('collabs.reject', Collab::sole()));
+
+    expect(Message::where('type', 'collab_rejected')->sole()->body)->toContain('You can ask again from '.now()->addDay()->format('j M Y'));
 });
