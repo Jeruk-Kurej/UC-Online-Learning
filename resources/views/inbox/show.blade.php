@@ -30,7 +30,6 @@
             @if ($message->isCollabInvite())
                 <section class="rounded-md border border-brand-200 bg-brand-50 p-5">
                     <h2 class="text-lg font-semibold text-brand-900">Collab request</h2>
-                    <p class="mt-1 text-base text-gray-800">{{ $message->sender->name }} would like to collaborate with you.</p>
                     @if ($inviteBusiness)
                         <p class="mt-1 text-sm text-gray-700">Business: <a href="{{ route('businesses.show', $inviteBusiness) }}" class="text-link">{{ $inviteBusiness->name }}</a></p>
                     @endif

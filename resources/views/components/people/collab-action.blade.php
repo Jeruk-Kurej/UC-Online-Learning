@@ -6,7 +6,7 @@
     @elseif ($status === \App\Models\Collab::STATUS_PENDING)
         <span class="badge badge-warning text-sm"><i class="bi bi-clock-history" aria-hidden="true"></i> Collab request sent</span>
     @else
-        <div x-data="{ open: {{ $errors->hasAny(['business_id', 'message']) ? 'true' : 'false' }} }" class="w-full max-w-sm">
+        <div x-data="{ open: @js($errors->hasAny(['business_id', 'message'])) }" class="w-full max-w-sm">
             <button type="button" x-show="!open" @click="open = true" @class(['btn btn-primary', 'btn-sm' => $small])>
                 <i class="bi bi-person-plus" aria-hidden="true"></i>
                 {{ $buttonLabel }}

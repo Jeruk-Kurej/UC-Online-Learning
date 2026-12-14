@@ -27,7 +27,7 @@ function colInvite(User $from, User $to, array $attributes = []): Message
         'sender_id' => $from->id,
         'recipient_id' => $to->id,
         'subject' => 'Collab request from '.$from->name,
-        'body' => 'Invite body',
+        'body' => $from->name.' would like to collaborate with you.',
         'type' => 'collab_invite',
     ], $attributes));
 }
