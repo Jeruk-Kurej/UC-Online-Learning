@@ -78,7 +78,7 @@ class Message extends Model
         }
         $retryAt = $collab->retryAt();
         $body .= $retryAt
-            ? "\nYou can ask again from ".$retryAt->format('j M Y, H:i').'.'
+            ? "\nYou can ask again from ".$retryAt->copy()->setTimezone('Asia/Jakarta')->format('j M Y, H:i').' WIB.'
             : "\nYou can no longer send this person a request.";
 
         self::create([

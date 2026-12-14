@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Models\Business;
 use App\Models\User;
 
 trait PreparesCollabAction
@@ -15,7 +16,7 @@ trait PreparesCollabAction
 
         return [
             'collabPerson' => $person && $viewer?->canCollabWith($person) ? $person : null,
-            'collabBusinesses' => $viewer && $person && $viewer->canCollabWith($person) ? $viewer->collabBusinesses() : collect(),
+            'collabBusinesses' => $viewer && $person && $viewer->canCollabWith($person) ? Business::visible()->runBy($viewer)->orderBy('name')->get(['id', 'name']) : collect(),
             'collabStatus' => $viewer && $ownerId && $viewer->id !== $ownerId ? $viewer->collabStatusWith($person) : null,
         ];
     }

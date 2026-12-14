@@ -304,17 +304,6 @@ class User extends Authenticatable
         return ! $this->isAdmin() && ! $other->isAdmin() && $this->id !== $other->id && $this->is_visible && $other->is_visible;
     }
 
-    /**
-     * Public businesses this person can put forward in a request: the ones they own or co-own.
-     */
-    public function collabBusinesses()
-    {
-        return Business::visible()
-            ->where(fn ($q) => $q->where('user_id', $this->id)->orWhereHas('members', fn ($m) => $m->where('users.id', $this->id)))
-            ->orderBy('name')
-            ->get(['id', 'name']);
-    }
-
     public function collabStatusWith(?User $user)
     {
         if (! $user) {

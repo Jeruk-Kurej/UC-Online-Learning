@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Business;
+use App\Models\Collab;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +24,7 @@ class StoreCollabRequest extends FormRequest
 
     public function rules(): array
     {
-        $ids = $this->user()->collabBusinesses()->pluck('id');
+        $ids = Business::visible()->runBy($this->user())->pluck('id');
 
         return [
             'business_id' => [Rule::requiredIf($ids->isNotEmpty()), 'nullable', 'integer', Rule::in($ids)],

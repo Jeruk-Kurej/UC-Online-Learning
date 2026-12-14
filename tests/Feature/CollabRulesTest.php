@@ -155,5 +155,5 @@ test('the decline message names the date the sender may ask again, not a relativ
     $this->actingAs($a)->post(route('collabs.store', $b), $payA);
     $this->actingAs($b)->post(route('collabs.reject', Collab::sole()));
 
-    expect(Message::where('type', 'collab_rejected')->sole()->body)->toContain('You can ask again from '.now()->addDay()->format('j M Y'));
+    expect(Message::where('type', 'collab_rejected')->sole()->body)->toContain('You can ask again from '.now()->addDay()->setTimezone('Asia/Jakarta')->format('j M Y'))->toContain(' WIB');
 });
