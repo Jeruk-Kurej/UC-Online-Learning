@@ -120,6 +120,15 @@ class Business extends Model
 
     // --- Scopes ---
 
+    /**
+     * Businesses the person owns or co-owns.
+     */
+    public function scopeRunBy($query, User $user)
+    {
+        return $query->where(fn ($q) => $q->where('user_id', $user->id)
+            ->orWhereHas('members', fn ($m) => $m->where('users.id', $user->id)));
+    }
+
     public function scopeEntrepreneur($query)
     {
         return $query->where('type', 'entrepreneur');

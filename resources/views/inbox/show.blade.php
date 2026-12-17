@@ -30,25 +30,46 @@
             @if ($message->isCollabInvite())
                 <section class="rounded-md border border-brand-200 bg-brand-50 p-5">
                     <h2 class="text-lg font-semibold text-brand-900">Collab request</h2>
-                    <p class="mt-1 text-base text-gray-800">{{ $message->sender->name }} would like to connect with you.</p>
+                    @if ($inviteBusiness)
+                        <p class="mt-1 text-sm text-gray-700">Business: <a href="{{ route('businesses.show', $inviteBusiness) }}" class="text-link">{{ $inviteBusiness->name }}</a></p>
+                    @endif
+                    @if ($collab?->message)
+                        <p class="mt-2 text-base italic text-gray-800">"{{ $collab->message }}"</p>
+                    @endif
 
                     @if (!$collab)
                         <p class="mt-4 text-base text-gray-700">This request is no longer active.</p>
                     @elseif ($collab->isPending())
-                        <div class="mt-4 flex flex-wrap gap-3">
-                            <form action="{{ route('collabs.accept', $collab) }}" method="POST">
+                        <div x-data="{ declining: false }" class="mt-4">
+                            <div class="flex flex-wrap gap-3">
+                                <form action="{{ route('collabs.accept', $collab) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary">Accept request</button>
+                                </form>
+                                <button type="button" x-show="!declining" @click="declining = true" class="btn btn-secondary">Decline</button>
+                            </div>
+                            <form action="{{ route('collabs.reject', $collab) }}" method="POST" x-show="declining" x-cloak class="mt-4 space-y-3">
                                 @csrf
-                                <button type="submit" class="btn btn-primary">Accept request</button>
-                            </form>
-                            <form action="{{ route('collabs.reject', $collab) }}" method="POST">
-                                @csrf
-                                <button type="submit" class="btn btn-secondary">Decline</button>
+                                <x-forms.field name="reject_reason" label="Reason for declining (optional)">
+                                    <select name="reject_reason" id="reject_reason" class="field-input">
+                                        <option value="">No reason</option>
+                                        @foreach (\App\Models\Collab::REJECT_REASONS as $key => $label)
+                                            <option value="{{ $key }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </x-forms.field>
+                                <x-forms.field name="reject_note" label="Note (optional)">
+                                    <textarea name="reject_note" id="reject_note" maxlength="300" rows="2" class="field-input"></textarea>
+                                </x-forms.field>
+                                <div class="flex gap-3">
+                                    <button type="submit" class="btn btn-secondary">Confirm decline</button>
+                                    <button type="button" @click="declining = false" class="btn btn-quiet">Back</button>
+                                </div>
                             </form>
                         </div>
-                        <p class="mt-3 text-sm text-gray-600">If you accept, you and {{ $message->sender->name }} can see each other's WhatsApp, email and LinkedIn.</p>
                     @elseif ($collab->isAccepted())
                         <div class="mt-4 space-y-3">
-                            <p class="text-base font-semibold text-green-800"><i class="bi bi-check-circle" aria-hidden="true"></i> You are connected with {{ $message->sender->name }}.</p>
+                            <p class="text-base font-semibold text-green-800"><i class="bi bi-check-circle" aria-hidden="true"></i> You are collaborating with {{ $message->sender->name }}.</p>
                             <div class="flex flex-wrap gap-2">
                                 @if ($message->sender->whatsapp_link && $message->sender->contactsVisibleTo(auth()->user()))
                                     <x-people.contact-link :href="$message->sender->whatsapp_link" icon="bi-whatsapp" label="Message on WhatsApp" new-tab button :fill-row="false" />
@@ -58,8 +79,16 @@
                                 @endif
                             </div>
                         </div>
+                        <form action="{{ route('collabs.end', $collab) }}" method="POST" data-confirm="End this collaboration?" class="mt-3">
+                            @csrf
+                            <button type="submit" class="btn btn-secondary btn-sm">End collaboration</button>
+                        </form>
                     @elseif ($collab->isRejected())
                         <p class="mt-4 text-base font-semibold text-red-800">You declined this request.</p>
+                    @elseif ($collab->isCancelled())
+                        <p class="mt-4 text-base text-gray-700">The sender cancelled this request.</p>
+                    @elseif ($collab->isEnded())
+                        <p class="mt-4 text-base text-gray-700">This collaboration has ended.</p>
                     @endif
                 </section>
             @endif

@@ -22,4 +22,14 @@ class CollabPolicy
     {
         return $this->allowOnly($collab->recipient_id === $user->id);
     }
+
+    public function cancel(User $user, Collab $collab): Response
+    {
+        return $this->allowOnly($collab->sender_id === $user->id);
+    }
+
+    public function end(User $user, Collab $collab): Response
+    {
+        return $this->allowOnly($collab->sender_id === $user->id || $collab->recipient_id === $user->id);
+    }
 }

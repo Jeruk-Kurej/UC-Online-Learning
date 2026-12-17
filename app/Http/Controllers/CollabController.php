@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\Collabs\AnswerCollabRequest;
 use App\Actions\Collabs\SendCollabRequest;
+use App\Http\Requests\RejectCollabRequest;
+use App\Http\Requests\StoreCollabRequest;
 use App\Models\Collab;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
 
 class CollabController extends Controller
 {
-    public function store(User $user, SendCollabRequest $send): RedirectResponse
+    public function store(StoreCollabRequest $request, User $user, SendCollabRequest $send): RedirectResponse
     {
         $sender = Auth::user();
 
@@ -21,8 +23,10 @@ class CollabController extends Controller
 
         $this->authorize('create', [Collab::class, $user]);
 
-        if (! $send($sender, $user)) {
-            return back()->with('error', 'A collab request already exists or you are already connected.');
+        $data = $request->validated();
+
+        if ($refusal = $send($sender, $user, isset($data['business_id']) ? (int) $data['business_id'] : null, $data['message'] ?? null)) {
+            return back()->with('error', $refusal);
         }
 
         return back()->with('success', 'Collab request sent successfully!');
@@ -41,15 +45,43 @@ class CollabController extends Controller
         return back()->with('success', 'You are now connected with '.$collab->sender->name.'!');
     }
 
-    public function reject(Collab $collab, AnswerCollabRequest $answer): RedirectResponse
+    public function reject(RejectCollabRequest $request, Collab $collab, AnswerCollabRequest $answer): RedirectResponse
     {
         if ($notPending = $this->guardAnswer($collab)) {
             return $notPending;
         }
 
-        $answer->reject($collab);
+        $data = $request->validated();
+
+        $answer->reject($collab, Auth::user(), $data['reject_reason'] ?? null, $data['reject_note'] ?? null);
 
         return back()->with('success', 'Collab request rejected.');
+    }
+
+    public function cancel(Collab $collab, AnswerCollabRequest $answer): RedirectResponse
+    {
+        $this->authorize('cancel', $collab);
+
+        if (! $collab->isPending()) {
+            return back()->with('error', 'This request is no longer pending.');
+        }
+
+        $answer->cancel($collab);
+
+        return back()->with('success', 'Collab request cancelled.');
+    }
+
+    public function end(Collab $collab, AnswerCollabRequest $answer): RedirectResponse
+    {
+        $this->authorize('end', $collab);
+
+        if (! $collab->isAccepted()) {
+            return back()->with('error', 'You are not collaborating.');
+        }
+
+        $answer->end($collab, Auth::user());
+
+        return back()->with('success', 'Collaboration ended.');
     }
 
     // --- Answering a request ---

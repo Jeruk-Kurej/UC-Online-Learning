@@ -15,6 +15,10 @@ class Message extends Model
 
     public const TYPE_COLLAB_ACCEPTED = 'collab_accepted';
 
+    public const TYPE_COLLAB_REJECTED = 'collab_rejected';
+
+    public const TYPE_COLLAB_ENDED = 'collab_ended';
+
     protected $fillable = [
         'sender_id',
         'recipient_id',
@@ -47,7 +51,7 @@ class Message extends Model
             'sender_id' => $sender->id,
             'recipient_id' => $recipient->id,
             'subject' => 'Collab request from '.$sender->name,
-            'body' => $sender->name.' would like to connect with you on UC Online Learning. Open the request to accept or decline it.',
+            'body' => $sender->name.' would like to collaborate with you.',
             'type' => self::TYPE_COLLAB_INVITE,
         ]);
     }
@@ -58,8 +62,42 @@ class Message extends Model
             'sender_id' => $recipient->id,
             'recipient_id' => $senderId,
             'subject' => 'Collab request accepted',
-            'body' => $recipient->name.' accepted your collab request. You are now connected and can see each other\'s contact details.',
+            'body' => $recipient->name.' accepted your collab request. You are now collaborating.',
             'type' => self::TYPE_COLLAB_ACCEPTED,
+        ]);
+    }
+
+    public static function collabRejected(User $recipient, Collab $collab): void
+    {
+        $body = $recipient->name.' declined your collab request.';
+        if ($label = $collab->rejectReasonLabel()) {
+            $body .= "\nReason: ".$label;
+        }
+        if ($collab->reject_note) {
+            $body .= "\n\"".$collab->reject_note.'"';
+        }
+        $retryAt = $collab->retryAt();
+        $body .= $retryAt
+            ? "\nYou can ask again from ".$retryAt->copy()->setTimezone('Asia/Jakarta')->format('j M Y, H:i').' WIB.'
+            : "\nYou can no longer send this person a request.";
+
+        self::create([
+            'sender_id' => $recipient->id,
+            'recipient_id' => $collab->sender_id,
+            'subject' => 'Collab request declined',
+            'body' => $body,
+            'type' => self::TYPE_COLLAB_REJECTED,
+        ]);
+    }
+
+    public static function collabEnded(User $by, int $otherId): void
+    {
+        self::create([
+            'sender_id' => $by->id,
+            'recipient_id' => $otherId,
+            'subject' => 'Collaboration ended',
+            'body' => $by->name.' ended the collaboration with you.',
+            'type' => self::TYPE_COLLAB_ENDED,
         ]);
     }
 
